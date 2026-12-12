@@ -1,13 +1,16 @@
 /**
- * app.js
- * Main controller supporting BOTH local Python persistence (/api/state)
- * AND 100% static GitHub Pages hosting (../data/nursery_state.json + localStorage),
- * plus Full-Screen Family Showcase Mode (?mode=tour) and Photo Lookbook modal.
+ * app.js — Enterprise Studio & Family Showcase Controller
+ * Supports local Python persistence + 100% static GitHub Pages, bespoke modals,
+ * live finish studio, 5-chapter narrated story tour, 2D zoom & rigid rotation,
+ * and keyboard shortcuts (WASD, F fullscreen, H clean view, ⌘Z undo).
  */
-import { auditLayout, getActiveScenario } from "./geometry_engine.js";
+import { auditLayout, getActiveScenario, ensureFinishes } from "./geometry_engine.js";
 import { Planner2D } from "./planner_2d.js";
 import { Viewer3D } from "./viewer_3d.js";
 import { renderInspector } from "./panels.js";
+import { openScenarioModal, openCompareMatrixModal, openShareModal, closeModal } from "./modals.js";
+import { FINISH_PALETTES } from "./textures.js";
+import { ICONS } from "./icons.js";
 
 let state = null;
 let initialStateSnapshot = null;
@@ -20,15 +23,40 @@ let selectedId = null;
 let rendersList = [];
 let lookbookIndex = 0;
 
+function injectIcons() {
+  document.querySelectorAll("[data-icon]").forEach((el) => {
+    const key = el.getAttribute("data-icon");
+    if (ICONS[key]) el.innerHTML = ICONS[key];
+  });
+}
+
 function pushUndo() {
   if (!state) return;
   undoStack.push(JSON.stringify(state));
-  if (undoStack.length > 30) undoStack.shift();
+  if (undoStack.length > 35) undoStack.shift();
+}
+
+function persistLocalQuietly() {
+  if (!state) return;
+  try { localStorage.setItem("oliver_nursery_state_v2", JSON.stringify(state)); } catch {}
+}
+
+function populateScenarioDropdown() {
+  const scenarioSelect = document.getElementById("scenario-select");
+  if (!scenarioSelect || !state) return;
+  scenarioSelect.innerHTML = "";
+  for (const [id, sc] of Object.entries(state.scenarios)) {
+    const opt = document.createElement("option");
+    opt.value = id;
+    opt.textContent = sc.name;
+    if (id === state.meta.active_scenario) opt.selected = true;
+    scenarioSelect.appendChild(opt);
+  }
 }
 
 function rotateSelectedFurniture() {
   if (!state || !selectedId) {
-    showToast("Click any furniture piece on the 2D plan first to rotate it!");
+    showToast("Select a furniture piece on the 2D plan first");
     return;
   }
   const sc = getActiveScenario(state);
@@ -38,7 +66,6 @@ function rotateSelectedFurniture() {
 
   const room = state.room;
   if (item.group === "sectional") {
-    // Rotate the entire 2-piece West Elm Urban Sectional together as one rigid L-shape!
     const pieces = sc.furniture.filter((i) => i.group === "sectional");
     const minX = Math.min(...pieces.map((p) => p.x));
     const minY = Math.min(...pieces.map((p) => p.y));
@@ -52,7 +79,6 @@ function rotateSelectedFurniture() {
       const pcy = p.y + p.size_y / 2;
       const relX = pcx - cx;
       const relY = pcy - cy;
-      // 90 deg clockwise in screen (x right, y down): (rx, ry) -> (-ry, rx)
       const newCx = cx - relY;
       const newCy = cy + relX;
       const oldW = p.size_x;
@@ -62,13 +88,11 @@ function rotateSelectedFurniture() {
       p.y = Math.round((newCy - p.size_y / 2) * 4) / 4;
       p.rot_steps = ((p.rot_steps || 0) + 1) % 4;
     }
-    // Clamp sectional bounding box cleanly inside apartment bounds
     const nMinX = Math.min(...pieces.map((p) => p.x));
     const nMinY = Math.min(...pieces.map((p) => p.y));
     const nMaxX = Math.max(...pieces.map((p) => p.x + p.size_x));
     const nMaxY = Math.max(...pieces.map((p) => p.y + p.size_y));
-    let shiftX = 0;
-    let shiftY = 0;
+    let shiftX = 0, shiftY = 0;
     if (nMinX < 0) shiftX = -nMinX;
     else if (nMaxX > room.back_wall_width) shiftX = room.back_wall_width - nMaxX;
     if (nMinY < 0) shiftY = -nMinY;
@@ -77,7 +101,7 @@ function rotateSelectedFurniture() {
       p.x = Math.round((p.x + shiftX) * 4) / 4;
       p.y = Math.round((p.y + shiftY) * 4) / 4;
     }
-    showToast("Rotated full 106\" Urban Sectional 90°");
+    showToast('Rotated full 106" Urban Sectional 90°');
   } else {
     const tmp = item.size_x;
     item.size_x = item.size_y;
@@ -93,26 +117,7 @@ function rotateSelectedFurniture() {
 }
 window._rotateSelectedFurniture = rotateSelectedFurniture;
 
-function populateScenarioDropdown() {
-  const scenarioSelect = document.getElementById("scenario-select");
-  if (!scenarioSelect || !state) return;
-  scenarioSelect.innerHTML = "";
-  for (const [id, sc] of Object.entries(state.scenarios)) {
-    const opt = document.createElement("option");
-    opt.value = id;
-    opt.textContent = sc.name;
-    if (id === state.meta.active_scenario) opt.selected = true;
-    scenarioSelect.appendChild(opt);
-  }
-}
-
-function persistLocalQuietly() {
-  if (!state) return;
-  try { localStorage.setItem("oliver_nursery_state_v1", JSON.stringify(state)); } catch {}
-}
-
 async function loadStateAndRenders() {
-  // 1. Try local Python server API first; fall back cleanly to static JSON for GitHub Pages!
   try {
     const res = await fetch("/api/state", { cache: "no-store" });
     if (res.ok && res.headers.get("content-type")?.includes("json")) {
@@ -125,29 +130,32 @@ async function loadStateAndRenders() {
     isStaticHost = true;
     const res = await fetch("../data/nursery_state.json", { cache: "no-store" });
     const fresh = await res.json();
-    const savedLocal = localStorage.getItem("oliver_nursery_state_v1");
+    const savedLocal = localStorage.getItem("oliver_nursery_state_v2");
     if (savedLocal) {
       try {
         const parsed = JSON.parse(savedLocal);
-        // Merge any newly published scenarios (like E-H AI layouts) into user's saved state without overriding their custom edits!
         for (const [sid, sc] of Object.entries(fresh.scenarios)) {
           if (!parsed.scenarios[sid]) parsed.scenarios[sid] = sc;
-        }
-        // Reset default TV arm extension to sleek flush if user had an old stuck 18" default
-        if (parsed.tv && parsed.tv.arm_extension_in === 18) {
-          parsed.tv.arm_extension_in = fresh.tv.arm_extension_in;
-          parsed.tv.swivel_angle_deg = fresh.tv.swivel_angle_deg;
         }
         state = parsed;
       } catch {
         state = fresh;
       }
     } else {
+      // Carry forward any user-created custom_* scenarios from v1 while upgrading built-ins cleanly
+      try {
+        const oldV1 = JSON.parse(localStorage.getItem("oliver_nursery_state_v1") || "null");
+        if (oldV1?.scenarios) {
+          for (const [sid, sc] of Object.entries(oldV1.scenarios)) {
+            if (sid.startsWith("custom_") && !fresh.scenarios[sid]) fresh.scenarios[sid] = sc;
+          }
+        }
+      } catch {}
       state = fresh;
     }
   }
+  ensureFinishes(state);
 
-  // 2. Load renders manifest (works identically locally AND on GitHub Pages!)
   try {
     const mRes = await fetch("../data/renders_manifest.json");
     if (mRes.ok) {
@@ -160,107 +168,51 @@ async function loadStateAndRenders() {
 }
 
 async function init() {
+  injectIcons();
   await loadStateAndRenders();
   initialStateSnapshot = JSON.stringify(state);
 
   const scenarioSelect = document.getElementById("scenario-select");
   populateScenarioDropdown();
-  scenarioSelect.addEventListener("change", () => {
-    state.meta.active_scenario = scenarioSelect.value;
-    selectedId = null;
-    if (viewer3D) viewer3D.player.pinchAlert = null;
-    document.getElementById("pinch-hud")?.classList.remove("show");
-    persistLocalQuietly();
-    updateAll();
-  });
-
-  // Scenario Manager: + New (Duplicate) / ✎ Rename / 🗑 Delete
-  document.getElementById("btn-sc-new")?.addEventListener("click", () => {
-    const cur = getActiveScenario(state);
-    const name = window.prompt("Name for your new layout scenario:", `${cur.name} (Custom)`);
-    if (!name || !name.trim()) return;
-    pushUndo();
-    const newId = "custom_" + Date.now();
-    const cloned = JSON.parse(JSON.stringify(cur));
-    cloned.name = name.trim();
-    cloned.description = "Custom layout created in Studio.";
-    state.scenarios[newId] = cloned;
-    state.meta.active_scenario = newId;
-    populateScenarioDropdown();
-    persistLocalQuietly();
-    updateAll();
-    showToast(`Created scenario: ${cloned.name}`);
-  });
-
-  document.getElementById("btn-sc-rename")?.addEventListener("click", () => {
-    const cur = getActiveScenario(state);
-    const name = window.prompt("Rename current scenario:", cur.name);
-    if (!name || !name.trim()) return;
-    pushUndo();
-    cur.name = name.trim();
-    populateScenarioDropdown();
-    persistLocalQuietly();
-    updateAll();
-    showToast(`Renamed to: ${cur.name}`);
-  });
-
-  document.getElementById("btn-sc-delete")?.addEventListener("click", () => {
-    const keys = Object.keys(state.scenarios);
-    if (keys.length <= 1) {
-      showToast("Cannot delete the last remaining scenario");
-      return;
-    }
-    const curId = state.meta.active_scenario;
-    const curName = state.scenarios[curId].name;
-    if (!window.confirm(`Delete scenario "${curName}"?`)) return;
-    pushUndo();
-    delete state.scenarios[curId];
-    state.meta.active_scenario = Object.keys(state.scenarios)[0];
-    selectedId = null;
-    populateScenarioDropdown();
-    persistLocalQuietly();
-    updateAll();
-    showToast(`Deleted "${curName}"`);
-  });
+  scenarioSelect.addEventListener("change", () => selectScenario(scenarioSelect.value));
 
   planner2D = new Planner2D(
     document.getElementById("planner-svg"),
     () => updateAll(),
-    (id) => {
-      selectedId = id;
-      updateAll();
-    }
+    (id) => { selectedId = id; updateAll(); }
   );
-  // Save undo snapshot on pointerdown before drag mutates state
   document.getElementById("planner-svg").addEventListener("pointerdown", () => pushUndo(), true);
 
   const v3Container = document.getElementById("viewport-3d");
   const pinchHud = document.getElementById("pinch-hud");
   try {
-    viewer3D = new Viewer3D(v3Container, (pose) => {
-      planner2D?.updatePlayerMarker(pose);
-      if (pose.pinchAlert) {
-        pinchHud.textContent = `⚠ ${pose.pinchAlert}`;
-        pinchHud.classList.add("show");
-      } else {
-        pinchHud.classList.remove("show");
-      }
-    });
+    viewer3D = new Viewer3D(
+      v3Container,
+      (pose) => {
+        planner2D?.updatePlayerMarker(pose);
+        if (pose.pinchAlert) {
+          pinchHud.textContent = pose.pinchAlert;
+          pinchHud.classList.add("show");
+        } else {
+          pinchHud.classList.remove("show");
+        }
+      },
+      (tourInfo) => handleStoryTourUI(tourInfo)
+    );
   } catch (err) {
-    v3Container.innerHTML = `<div style="padding:24px; color:#656059;">3D WebGL Preview unavailable (${err.message}). 2D CAD Planner remains fully active.</div>`;
+    v3Container.innerHTML = `<div style="padding:24px; color:#706a62;">3D WebGL unavailable (${err.message}). 2D Blueprint remains fully active.</div>`;
   }
 
   wireToolbar();
   wireTabs();
   wire3DOverlay();
-  wireShowcaseAndLookbook();
+  wireShowcaseAndModals();
   wireTopActions();
   wireLightbox();
 
   updateAll();
   if (viewer3D) viewer3D.setCameraPreset("north_star", true);
 
-  // Check URL ?mode=tour or ?mode=showcase for direct Family Showcase launch (e.g., Mom's link!)
   const params = new URLSearchParams(window.location.search);
   const urlMode = params.get("mode");
   if (urlMode === "tour" || urlMode === "showcase") {
@@ -268,35 +220,78 @@ async function init() {
   }
 }
 
+function selectScenario(id) {
+  if (!state.scenarios[id]) return;
+  state.meta.active_scenario = id;
+  const sc = state.scenarios[id];
+  if (typeof sc.tv_x_center === "number") {
+    state.tv.x_center = sc.tv_x_center;
+  }
+  selectedId = null;
+  if (viewer3D) viewer3D.player.pinchAlert = null;
+  document.getElementById("pinch-hud")?.classList.remove("show");
+  populateScenarioDropdown();
+  persistLocalQuietly();
+  updateAll();
+}
+
+function handleStoryTourUI(info) {
+  const bar = document.getElementById("story-caption-bar");
+  const studioTourBtn = document.getElementById("btn-guided-tour");
+  const dockTourBtn = document.getElementById("btn-showcase-tour-dock");
+  if (!info.active) {
+    bar.classList.remove("open");
+    if (studioTourBtn) studioTourBtn.innerHTML = `${ICONS.play}<span>Tour</span>`;
+    if (dockTourBtn) dockTourBtn.innerHTML = `${ICONS.play}<span>Story Tour</span>`;
+    return;
+  }
+  bar.classList.add("open");
+  document.getElementById("story-chapter-title").textContent = info.title;
+  document.getElementById("story-chapter-sub").textContent = info.subtitle;
+  document.getElementById("story-progress-fill").style.width = `${Math.round(info.progress * 100)}%`;
+  document.querySelectorAll("[data-story-jump]").forEach((dot) => {
+    dot.classList.toggle("active", Number(dot.getAttribute("data-story-jump")) === info.chapterIndex);
+  });
+  if (studioTourBtn) studioTourBtn.innerHTML = `${ICONS.stop}<span>Stop</span>`;
+  if (dockTourBtn) dockTourBtn.innerHTML = `${ICONS.stop}<span>Stop</span>`;
+
+  // Sync active light button highlight & curtain slider with live story chapter motion
+  document.querySelectorAll("[data-light]").forEach((b) => {
+    b.classList.toggle("active", b.getAttribute("data-light") === info.light);
+  });
+  const cSlider = document.getElementById("curtain-slider-3d");
+  if (cSlider && state) cSlider.value = state.curtain.open_pct;
+}
+
 function updateAll() {
   if (!state) return;
   const audit = auditLayout(state);
   const sc = getActiveScenario(state);
 
-  document.getElementById("pill-pass").textContent = `✓ ${audit.summary.pass} Pass`;
-  document.getElementById("pill-tight").textContent = `⚠ ${audit.summary.tight} Tight`;
-  document.getElementById("pill-conflict").textContent = `✕ ${audit.summary.conflict} Conflict`;
+  document.getElementById("pill-pass").textContent = `${audit.summary.pass} Pass`;
+  document.getElementById("pill-tight").textContent = `${audit.summary.tight} Tight`;
+  document.getElementById("pill-conflict").textContent = `${audit.summary.conflict} Risk`;
 
   const scLabel = document.getElementById("showcase-scenario-label");
   if (scLabel) scLabel.textContent = sc.name;
 
   const cSlider = document.getElementById("curtain-slider-3d");
   if (cSlider) cSlider.value = state.curtain.open_pct;
-  window._syncTvSwingLabel?.();
+  syncTvSwingLabel();
   if (isStaticHost) persistLocalQuietly();
 
   planner2D.render(state, audit);
   if (viewer3D) viewer3D.renderState(state, audit);
 
-  // Update On-Canvas 2D Furniture Editor Bar label
   const edLabel = document.getElementById("editor-2d-label");
   if (edLabel) {
     const selItem = selectedId ? sc.furniture.find((i) => i.id === selectedId) : null;
     edLabel.textContent = selItem
-      ? `Selected: ${selItem.label} (${selItem.x}", ${selItem.y}") — Drag to move or click ↻ Rotate 90°`
-      : "Drag any furniture piece or the ↕ Curtain bar — 3D updates live!";
+      ? `${selItem.label} (${selItem.x}", ${selItem.y}") · Drag or Rotate 90°`
+      : "Drag furniture, curtain handles, or TV — 3D updates live";
   }
 
+  renderShowcaseFinishPopover();
   renderInspector({
     container: document.getElementById("inspector-body"),
     activeTab,
@@ -305,43 +300,152 @@ function updateAll() {
     selectedId,
     rendersList,
     onStateMutate: () => updateAll(),
-    onSelectFurniture: (id) => {
-      selectedId = id;
-      updateAll();
-    },
     onOpenLightbox: (src) => openLightbox(src)
+  });
+}
+
+function syncTvSwingLabel() {
+  const btn = document.getElementById("btn-tv-swing-3d");
+  const lbl = document.getElementById("tv-swing-label");
+  if (!btn || !lbl || !state) return;
+  const ext = state.tv.arm_extension_in ?? 5;
+  if (ext <= 7) {
+    lbl.textContent = `TV Flush (${ext}")`;
+    btn.classList.remove("active");
+  } else if (ext <= 17) {
+    lbl.textContent = `TV Mid (${ext}")`;
+    btn.classList.add("active");
+  } else {
+    lbl.textContent = `TV Out (${ext}")`;
+    btn.classList.add("active");
+  }
+}
+
+function renderShowcaseFinishPopover() {
+  const body = document.getElementById("showcase-finish-body");
+  if (!body || !state) return;
+  const fin = ensureFinishes(state);
+
+  const makeGroup = (title, cat, items) => `
+    <div class="finish-popover-group">
+      <div class="finish-popover-label">${title}</div>
+      <div class="finish-pills">
+        ${Object.entries(items).map(([k, v]) => `
+          <button class="finish-pill ${fin[cat] === k ? "active" : ""}" data-pop-fin="${cat}:${k}">
+            ${v.swatch ? `<span class="swatch-dot" style="background:${v.swatch};"></span>` : ""}
+            <span>${v.name}</span>
+          </button>
+        `).join("")}
+      </div>
+    </div>
+  `;
+
+  body.innerHTML =
+    makeGroup("Privacy Drapery", "curtains", FINISH_PALETTES.curtains) +
+    makeGroup("Area Rug", "rug", FINISH_PALETTES.rugs) +
+    makeGroup("Crib Wood", "crib", FINISH_PALETTES.crib) +
+    makeGroup("TV Display", "tvMode", FINISH_PALETTES.tvMode);
+
+  body.querySelectorAll("[data-pop-fin]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const [cat, k] = btn.getAttribute("data-pop-fin").split(":");
+      fin[cat] = k;
+      updateAll();
+    });
   });
 }
 
 function enterShowcaseMode(showWelcome = false) {
   const shell = document.getElementById("app-shell");
   shell.classList.add("showcase-mode");
-  if (showWelcome) {
-    document.getElementById("welcome-card").classList.add("open");
-  }
+  if (showWelcome) document.getElementById("welcome-card").classList.add("open");
   viewer3D?.setMode("walk");
-  setTimeout(() => viewer3D?.resize(), 40);
+  setTimeout(() => viewer3D?.resize(), 50);
 }
 
 function exitShowcaseMode() {
   const shell = document.getElementById("app-shell");
   shell.classList.remove("showcase-mode");
   document.getElementById("welcome-card").classList.remove("open");
-  setTimeout(() => viewer3D?.resize(), 40);
+  document.getElementById("showcase-finish-popover").classList.remove("open");
+  setTimeout(() => viewer3D?.resize(), 50);
 }
 
-function wireShowcaseAndLookbook() {
+function wireShowcaseAndModals() {
+  // Close bespoke modal on backdrop click or Escape
+  document.getElementById("app-modal").addEventListener("click", (e) => {
+    if (e.target.id === "app-modal") closeModal();
+  });
+
+  // Scenario Manager Modal
+  const openScMgr = () => openScenarioModal(state, {
+    onCreate: (name) => {
+      pushUndo();
+      const cur = getActiveScenario(state);
+      const newId = "custom_" + Date.now();
+      const cloned = JSON.parse(JSON.stringify(cur));
+      cloned.name = name;
+      cloned.description = "Custom layout created in Studio.";
+      state.scenarios[newId] = cloned;
+      state.meta.active_scenario = newId;
+      populateScenarioDropdown();
+      persistLocalQuietly();
+      updateAll();
+      showToast(`Created "${name}"`);
+    },
+    onRename: (id, nextName) => {
+      pushUndo();
+      state.scenarios[id].name = nextName;
+      populateScenarioDropdown();
+      persistLocalQuietly();
+      updateAll();
+      showToast(`Renamed to "${nextName}"`);
+    },
+    onDelete: (id) => {
+      pushUndo();
+      const name = state.scenarios[id].name;
+      delete state.scenarios[id];
+      if (state.meta.active_scenario === id) {
+        state.meta.active_scenario = Object.keys(state.scenarios)[0];
+      }
+      populateScenarioDropdown();
+      persistLocalQuietly();
+      updateAll();
+      showToast(`Deleted "${name}"`);
+    },
+    onSelect: (id) => selectScenario(id)
+  });
+
+  document.getElementById("btn-scenarios-modal").addEventListener("click", openScMgr);
+
+  // Executive Comparison Matrix Modal
+  const openCompare = () => openCompareMatrixModal(state, (id) => {
+    selectScenario(id);
+    showToast(`Loaded: ${state.scenarios[id].name}`);
+  });
+  document.getElementById("btn-compare-modal").addEventListener("click", openCompare);
+  document.getElementById("health-strip").addEventListener("click", openCompare);
+  document.getElementById("btn-showcase-compare").addEventListener("click", openCompare);
+  document.getElementById("showcase-scenario-trigger")?.addEventListener("click", openCompare);
+
+  // Family Share Modal
+  document.getElementById("btn-share-modal").addEventListener("click", () => openShareModal(showToast));
+
+  // Showcase Enter / Exit & Finishes Popover
   document.getElementById("btn-showcase-enter").addEventListener("click", () => {
     enterShowcaseMode(false);
-    showToast("Family Showcase Mode — Press ▶ Tour or drag to look 360°");
+    showToast("Family Showcase Mode — Press Story Tour or drag to look 360°");
   });
   document.getElementById("btn-showcase-exit").addEventListener("click", () => exitShowcaseMode());
 
-  // Welcome card buttons
+  const finPop = document.getElementById("showcase-finish-popover");
+  document.getElementById("btn-showcase-finishes").addEventListener("click", () => finPop.classList.toggle("open"));
+  document.getElementById("btn-close-finish-pop").addEventListener("click", () => finPop.classList.remove("open"));
+
+  // Welcome Card Actions
   document.getElementById("btn-welcome-tour").addEventListener("click", () => {
     document.getElementById("welcome-card").classList.remove("open");
     viewer3D?.startGuidedTour();
-    document.getElementById("btn-showcase-tour-dock").textContent = "■ Stop";
   });
   document.getElementById("btn-welcome-explore").addEventListener("click", () => {
     document.getElementById("welcome-card").classList.remove("open");
@@ -351,42 +455,29 @@ function wireShowcaseAndLookbook() {
     openLookbook(0);
   });
 
-  // Showcase 1-tap Next Scenario cycler (cycles through ALL scenarios including your custom ones!)
-  document.getElementById("btn-showcase-compare").addEventListener("click", () => {
-    const keys = Object.keys(state.scenarios);
-    const idx = keys.indexOf(state.meta.active_scenario);
-    const next = keys[(idx + 1) % keys.length];
-    state.meta.active_scenario = next;
-    populateScenarioDropdown();
-    updateAll();
-    showToast(`Showing: ${state.scenarios[next].name}`);
-  });
-
-  // Showcase dock tour button
-  const dockTour = document.getElementById("btn-showcase-tour-dock");
-  dockTour.addEventListener("click", () => {
+  // Story Tour controls & interactive chapter jumper dots
+  document.getElementById("btn-story-stop").addEventListener("click", () => viewer3D?.stopGuidedTour());
+  document.getElementById("btn-showcase-tour-dock").addEventListener("click", () => {
     if (!viewer3D) return;
-    if (viewer3D.tourActive) {
-      viewer3D.stopGuidedTour();
-      dockTour.textContent = "▶ Tour";
-    } else {
-      viewer3D.startGuidedTour();
-      dockTour.textContent = "■ Stop";
-    }
+    if (viewer3D.tourActive) viewer3D.stopGuidedTour();
+    else viewer3D.startGuidedTour();
+  });
+  document.querySelectorAll("[data-story-jump]").forEach((dot) => {
+    dot.addEventListener("click", () => {
+      viewer3D?.jumpToStoryChapter(Number(dot.getAttribute("data-story-jump")));
+    });
   });
 
-  // Photo Lookbook Modal
+  // Lookbook Modal
   document.getElementById("btn-showcase-lookbook").addEventListener("click", () => openLookbook(0));
   document.getElementById("btn-lookbook-close").addEventListener("click", () => {
     document.getElementById("lookbook-modal").classList.remove("open");
   });
   document.getElementById("btn-lookbook-prev").addEventListener("click", () => {
-    if (!rendersList.length) return;
-    openLookbook((lookbookIndex - 1 + rendersList.length) % rendersList.length);
+    if (rendersList.length) openLookbook((lookbookIndex - 1 + rendersList.length) % rendersList.length);
   });
   document.getElementById("btn-lookbook-next").addEventListener("click", () => {
-    if (!rendersList.length) return;
-    openLookbook((lookbookIndex + 1) % rendersList.length);
+    if (rendersList.length) openLookbook((lookbookIndex + 1) % rendersList.length);
   });
 }
 
@@ -415,6 +506,7 @@ function wireToolbar() {
   const shell = document.getElementById("app-shell");
   const viewports = document.getElementById("viewports");
   const stageWrap = document.querySelector(".stage-wrap");
+
   document.querySelectorAll("[data-view-mode]").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll("[data-view-mode]").forEach((b) => b.classList.remove("active"));
@@ -423,30 +515,16 @@ function wireToolbar() {
       viewports.className = `viewports mode-${mode}`;
       stageWrap?.classList.toggle("hide-2d-bar", mode === "3d");
       shell.classList.toggle("full-3d-expand", mode === "3d");
-      setTimeout(() => viewer3D?.resize(), 40);
+      setTimeout(() => viewer3D?.resize(), 45);
     });
   });
 
-  // Native Fullscreen + Clean View (Hide HUD) toggles + Keyboard shortcuts (F = Fullscreen, H = Hide HUD)
-  const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
-    } else {
-      document.exitFullscreen?.().catch(() => {});
-    }
-    setTimeout(() => viewer3D?.resize(), 120);
-  };
-  const toggleCleanHud = () => {
-    shell.classList.toggle("hud-hidden");
-    setTimeout(() => viewer3D?.resize(), 40);
-  };
+  // 2D Zoom Controls
+  document.getElementById("btn-2d-zoom-in")?.addEventListener("click", () => planner2D?.zoomIn());
+  document.getElementById("btn-2d-zoom-out")?.addEventListener("click", () => planner2D?.zoomOut());
+  document.getElementById("btn-2d-zoom-fit")?.addEventListener("click", () => planner2D?.resetView());
 
-  document.getElementById("btn-fullscreen-top")?.addEventListener("click", toggleFullscreen);
-  document.getElementById("btn-studio-fullscreen")?.addEventListener("click", toggleFullscreen);
-  document.getElementById("btn-hud-hide")?.addEventListener("click", toggleCleanHud);
-  document.getElementById("btn-studio-hud-hide")?.addEventListener("click", toggleCleanHud);
-  document.getElementById("btn-hud-restore")?.addEventListener("click", toggleCleanHud);
-
+  // 2D Action Dock
   document.getElementById("btn-2d-rot")?.addEventListener("click", () => rotateSelectedFurniture());
   document.getElementById("btn-2d-flip-curtain")?.addEventListener("click", () => {
     pushUndo();
@@ -456,19 +534,19 @@ function wireToolbar() {
     sc.curtain_track_x = nextSide === "left" ? 54 : 93.875;
     persistLocalQuietly();
     updateAll();
-    showToast(nextSide === "left" ? "Flipped curtains to Left (Window) Wall!" : "Flipped curtains to Right Wall!");
+    showToast(nextSide === "left" ? "Curtains moved to Left Window Wall" : "Curtains moved to Right Wall");
   });
-  document.getElementById("btn-2d-undo")?.addEventListener("click", () => {
-    if (!undoStack.length) {
-      showToast("Nothing to undo yet");
-      return;
-    }
+
+  const doUndo = () => {
+    if (!undoStack.length) { showToast("Nothing to undo"); return; }
     state = JSON.parse(undoStack.pop());
     populateScenarioDropdown();
     persistLocalQuietly();
     updateAll();
-    showToast("Undid last change");
-  });
+    showToast("Undid last edit");
+  };
+  document.getElementById("btn-2d-undo")?.addEventListener("click", doUndo);
+
   document.getElementById("btn-2d-reset")?.addEventListener("click", () => {
     if (!initialStateSnapshot) return;
     pushUndo();
@@ -482,12 +560,53 @@ function wireToolbar() {
     showToast("Reset layout to defaults");
   });
 
+  // Fullscreen & Clean View (H / F / Cmd+Z)
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    else document.exitFullscreen?.().catch(() => {});
+    setTimeout(() => viewer3D?.resize(), 120);
+  };
+  const toggleCleanHud = () => {
+    shell.classList.toggle("hud-hidden");
+    setTimeout(() => viewer3D?.resize(), 45);
+  };
+
+  document.getElementById("btn-fullscreen-top")?.addEventListener("click", toggleFullscreen);
+  document.getElementById("btn-studio-fullscreen")?.addEventListener("click", toggleFullscreen);
+  document.getElementById("btn-hud-hide")?.addEventListener("click", toggleCleanHud);
+  document.getElementById("btn-studio-hud-hide")?.addEventListener("click", toggleCleanHud);
+  document.getElementById("btn-hud-restore")?.addEventListener("click", toggleCleanHud);
+
   document.addEventListener("fullscreenchange", () => setTimeout(() => viewer3D?.resize(), 80));
   window.addEventListener("keydown", (e) => {
     if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); doUndo(); return; }
     const k = e.key.toLowerCase();
     if (k === "h") toggleCleanHud();
     if (k === "f") toggleFullscreen();
+    if (k === "1" || k === "2" || k === "3") {
+      const modes = { "1": "daytime", "2": "golden", "3": "evening" };
+      const mode = modes[k];
+      document.querySelectorAll("[data-light]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-light") === mode));
+      viewer3D?.setLightingMode(mode);
+      updateAll();
+      showToast(`Lighting · ${mode === "daytime" ? "Daylight" : mode === "golden" ? "Golden Hour" : "Cozy Evening"}`);
+    }
+    if (k === "c" && state) {
+      state.curtain.open_pct = state.curtain.open_pct > 40 ? 0 : 85;
+      updateAll();
+      showToast(state.curtain.open_pct === 0 ? "Privacy Curtains Closed" : "Privacy Curtains Open");
+    }
+    if (k === "r") {
+      viewer3D?.setCameraPreset("north_star");
+      showToast("Recentered Camera");
+    }
+    if (k === "escape") {
+      closeModal();
+      document.getElementById("lookbook-modal").classList.remove("open");
+      document.getElementById("lightbox").classList.remove("open");
+      document.getElementById("showcase-finish-popover").classList.remove("open");
+    }
   });
 
   document.querySelectorAll("[data-layer]").forEach((chip) => {
@@ -531,7 +650,7 @@ function wire3DOverlay() {
       document.querySelectorAll("[data-eye]").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       viewer3D?.setEyeHeight(Number(btn.getAttribute("data-eye")));
-      showToast(`Eye height set to ${btn.textContent} (${btn.getAttribute("data-eye")}")`);
+      showToast(`Eye level · ${btn.textContent}`);
     });
   });
 
@@ -540,27 +659,23 @@ function wire3DOverlay() {
     const next = !babyBtn.classList.contains("active");
     babyBtn.classList.toggle("active", next);
     viewer3D?.setCarryingBaby(next);
-    showToast(next ? 'Carrying Baby Mode ON (24" body envelope)' : 'Standard Adult Mode (17" body envelope)');
+    showToast(next ? 'Carry Envelope ON (24" width alert)' : 'Standard Walk Envelope');
   });
 
-  const tourBtn = document.getElementById("btn-guided-tour");
-  tourBtn.addEventListener("click", () => {
+  document.getElementById("btn-guided-tour").addEventListener("click", () => {
     if (!viewer3D) return;
     if (viewer3D.tourActive) {
       viewer3D.stopGuidedTour();
-      tourBtn.textContent = "▶ Guided Tour";
     } else {
       document.querySelectorAll("[data-nav-mode]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-nav-mode") === "walk"));
       walkPad.style.display = "grid";
       viewer3D.startGuidedTour();
-      tourBtn.textContent = "■ Stop Tour";
-      showToast("Walking from Kitchen → Entry → Crib → Living Room");
     }
   });
 
   document.getElementById("btn-fps-lock").addEventListener("click", () => {
     viewer3D?.requestPointerLock();
-    showToast("FPS Mouse Look active — WASD to walk, ESC to release cursor");
+    showToast("FPS Mouse Look active — WASD to walk, ESC to release");
   });
 
   let padTimer = null;
@@ -596,8 +711,6 @@ function wire3DOverlay() {
       });
       walkPad.style.display = isIso ? "none" : "grid";
       if (isIso) planner2D?.updatePlayerMarker(null);
-      tourBtn.textContent = "▶ Guided Tour";
-      document.getElementById("btn-showcase-tour-dock").textContent = "▶ Tour";
     });
   });
 
@@ -616,40 +729,24 @@ function wire3DOverlay() {
     updateAll();
   });
 
-  const tvSwingBtn = document.getElementById("btn-tv-swing-3d");
-  const syncTvSwingLabel = () => {
-    if (!tvSwingBtn || !state) return;
-    const ext = state.tv.arm_extension_in ?? 5;
-    if (ext <= 7) {
-      tvSwingBtn.textContent = `TV: Flush (${ext}")`;
-      tvSwingBtn.classList.remove("active");
-    } else if (ext <= 17) {
-      tvSwingBtn.textContent = `TV: Mid (${ext}")`;
-      tvSwingBtn.classList.add("active");
-    } else {
-      tvSwingBtn.textContent = `TV: Out (${ext}")`;
-      tvSwingBtn.classList.add("active");
-    }
-  };
-  tvSwingBtn?.addEventListener("click", () => {
+  document.getElementById("btn-tv-swing-3d")?.addEventListener("click", () => {
     const ext = state.tv.arm_extension_in ?? 5;
     if (ext <= 7) {
       state.tv.arm_extension_in = 14;
       state.tv.swivel_angle_deg = 28;
-      showToast('TV pulled mid-way out (14" arm / 28° swivel)');
+      showToast('TV pulled mid-way (14" / 28°)');
     } else if (ext <= 17) {
       state.tv.arm_extension_in = 24;
       state.tv.swivel_angle_deg = 52;
-      showToast('TV swung full out toward sofa (24" arm / 52° swivel)');
+      showToast('TV swung toward sofa (24" / 52°)');
     } else {
       state.tv.arm_extension_in = 4;
       state.tv.swivel_angle_deg = 0;
-      showToast('TV tucked completely flush to back wall (4" / 0°)');
+      showToast('TV tucked flush to wall (4" / 0°)');
     }
     syncTvSwingLabel();
     updateAll();
   });
-  window._syncTvSwingLabel = syncTvSwingLabel;
 
   const xrayBtn = document.getElementById("btn-xray-3d");
   xrayBtn.addEventListener("click", () => {
@@ -660,21 +757,20 @@ function wire3DOverlay() {
 
   document.getElementById("btn-snap-3d").addEventListener("click", () => {
     if (!viewer3D) return;
-    const dataUrl = viewer3D.exportSnapshotPNG();
     const a = document.createElement("a");
-    a.href = dataUrl;
+    a.href = viewer3D.exportSnapshotPNG();
     a.download = `oliver_nursery_3d_${state.meta.active_scenario}.png`;
     a.click();
-    showToast("Saved 3D perspective PNG snapshot");
+    showToast("Saved 3D PNG snapshot");
   });
 }
 
 function wireTopActions() {
   document.getElementById("btn-save").addEventListener("click", async () => {
     state.meta.updated_at = new Date().toISOString().slice(0, 10);
-    localStorage.setItem("oliver_nursery_state_v1", JSON.stringify(state));
+    persistLocalQuietly();
     if (isStaticHost) {
-      showToast("Saved to browser storage (use Export for JSON backup)");
+      showToast("Saved in browser (click Download icon for JSON backup)");
       return;
     }
     try {
@@ -684,9 +780,9 @@ function wireTopActions() {
         body: JSON.stringify(state)
       });
       const out = await res.json();
-      showToast(out.ok ? "Saved layout & survey to data/nursery_state.json" : `Save error: ${out.error}`);
+      showToast(out.ok ? "Saved to data/nursery_state.json" : `Save error: ${out.error}`);
     } catch {
-      showToast("Saved locally in browser storage");
+      showToast("Saved locally in browser");
     }
   });
 
@@ -696,7 +792,7 @@ function wireTopActions() {
     a.href = URL.createObjectURL(blob);
     a.download = `oliver_nursery_state_${state.meta.active_scenario}.json`;
     a.click();
-    showToast("Exported nursery_state.json backup");
+    showToast("Exported nursery_state.json");
   });
 }
 

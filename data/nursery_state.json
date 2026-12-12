@@ -5,7 +5,7 @@
     "units": "inches",
     "updated_at": "2026-12-12",
     "target_ready_date": "2027-02-01",
-    "active_scenario": "ai_grand_entry_53in",
+    "active_scenario": "baseline_5x5",
     "axes": {
       "origin": "Inside back-left corner (window wall x=0, back wall y=0)",
       "x": "Left window wall (0) toward right wall (146)",
@@ -69,14 +69,15 @@
     }
   },
   "tv": {
-    "x_center": 104.5,
+    "x_center": 43,
     "width": 48,
     "height": 27.5,
     "mount_center_z": 52,
-    "swivel_angle_deg": 15,
-    "arm_extension_in": 9,
+    "swivel_angle_deg": 12,
+    "arm_extension_in": 5,
     "mount_type": "Articulating full-motion wall mount",
-    "status": "estimated"
+    "status": "estimated",
+    "wall": "back"
   },
   "curtain": {
     "track_system": "custom_l_track",
@@ -87,7 +88,7 @@
     "ceiling_clearance_in": 1.25,
     "floor_clearance_in": 0.75,
     "mesh_header_in": 0,
-    "open_pct": 100,
+    "open_pct": 78,
     "fabric_name": "Warm Oatmeal Linen-Look Room Darkening"
   },
   "kallax_config": {
@@ -284,7 +285,9 @@
           "drawer_pullout": 0,
           "notes": "Optional West Elm 48\"\u00d724\" pop-up table. Hidden in baseline due to tight 13\" total side clearance."
         }
-      ]
+      ],
+      "curtain_side": "right",
+      "tv_x_center": 43
     },
     "zero_pinch_4x4": {
       "name": "B. Zero-Pinch (4\u00d74 + Babyletto Inside)",
@@ -436,7 +439,9 @@
           "drawer_pullout": 0,
           "notes": "Stored/removed."
         }
-      ]
+      ],
+      "curtain_side": "right",
+      "tv_x_center": 43
     },
     "wide_entry_5x5": {
       "name": "C. Wide-Entry 5\u00d75 (Babyletto Inside)",
@@ -588,7 +593,9 @@
           "drawer_pullout": 0,
           "notes": "Stored/removed."
         }
-      ]
+      ],
+      "curtain_side": "right",
+      "tv_x_center": 43
     },
     "coffee_table_test": {
       "name": "D. Coffee Table Retention Audit",
@@ -740,7 +747,9 @@
           "drawer_pullout": 0,
           "notes": "Only 7\" from sofa & 6\" from KALLAX \u2014 blocks drawers & legroom."
         }
-      ]
+      ],
+      "curtain_side": "right",
+      "tv_x_center": 43
     },
     "ai_horizontal_crib_4x4": {
       "name": "E. AI #1: Horizontal Crib + Open Foyer (33\" Entry)",
@@ -892,20 +901,22 @@
           "drawer_pullout": 0,
           "notes": "Stored/removed."
         }
-      ]
+      ],
+      "curtain_side": "right",
+      "tv_x_center": 43
     },
     "ai_grand_entry_53in": {
       "name": "F. AI #2: Grand 53\" Entry (Zero Pinches Anywhere!)",
       "description": "Moves lamp table beside chaise as a cozy reading end-table and slides HEMNES flush against the 12\" beam\u2014widening the kitchen entrance from 23\" to a massive 53\" clear! Babyletto inside curtains.",
-      "kallax_variant": "kallax_5x5",
-      "curtain_front_y": 73.5,
+      "kallax_variant": "kallax_4x4",
+      "curtain_front_y": 108,
       "furniture": [
         {
           "id": "sofa_regular",
           "label": "Urban Sofa",
           "group": "sectional",
-          "x": 107,
-          "y": 37,
+          "x": 0,
+          "y": 2,
           "size_x": 39,
           "size_y": 66.5,
           "height": 31,
@@ -916,15 +927,14 @@
           "visible": true,
           "drawer_side": null,
           "drawer_pullout": 0,
-          "notes": "Full 106\" sectional on left window wall.",
-          "rot_steps": 2
+          "notes": "Full 106\" sectional on left window wall."
         },
         {
           "id": "sofa_chaise",
           "label": "Urban Chaise",
           "group": "sectional",
-          "x": 83.5,
-          "y": 1.5,
+          "x": 0,
+          "y": 68.5,
           "size_x": 62.5,
           "size_y": 39.5,
           "height": 31,
@@ -935,18 +945,17 @@
           "visible": true,
           "drawer_side": null,
           "drawer_pullout": 0,
-          "notes": "Cozy end-table lamp sits right beside chaise arm!",
-          "rot_steps": 2
+          "notes": "Cozy end-table lamp sits right beside chaise arm!"
         },
         {
           "id": "kallax",
-          "label": "KALLAX 5\u00d75",
+          "label": "KALLAX 4\u00d74",
           "group": "divider",
-          "x": 44,
+          "x": 75,
           "y": 0,
           "size_x": 15.375,
-          "size_y": 71.625,
-          "height": 71.625,
+          "size_y": 57.875,
+          "height": 57.875,
           "color": "#F7F6F2",
           "status": "manufacturer",
           "locked": false,
@@ -960,8 +969,8 @@
           "id": "crib",
           "label": "Oliver's Crib",
           "group": "nursery",
-          "x": 5.5,
-          "y": 4,
+          "x": 116,
+          "y": 0,
           "size_x": 30,
           "size_y": 50,
           "height": 36,
@@ -978,8 +987,8 @@
           "id": "babyletto",
           "label": "White Babyletto",
           "group": "nursery",
-          "x": 7,
-          "y": 54,
+          "x": 128,
+          "y": 64,
           "size_x": 18,
           "size_y": 42,
           "height": 34,
@@ -996,8 +1005,8 @@
           "id": "lamp_table",
           "label": "Lamp Table (Chaise Side)",
           "group": "boundary",
-          "x": 72,
-          "y": 59,
+          "x": 64,
+          "y": 78,
           "size_x": 20,
           "size_y": 30,
           "height": 24,
@@ -1046,7 +1055,9 @@
           "drawer_pullout": 0,
           "notes": "Stored/removed."
         }
-      ]
+      ],
+      "curtain_side": "right",
+      "tv_x_center": 43
     },
     "ai_max_5x5_grand_entry": {
       "name": "G. AI #3: Max 5\u00d75 Storage + Grand 53\" Entry",
@@ -1198,7 +1209,9 @@
           "drawer_pullout": 0,
           "notes": "Stored/removed."
         }
-      ]
+      ],
+      "curtain_side": "right",
+      "tv_x_center": 43
     },
     "ai_cinema_sofa_coffee_table": {
       "name": "H. AI #4: Cinema TV Lounge (Keeps Coffee Table!)",
@@ -1352,7 +1365,174 @@
           "drawer_pullout": 0,
           "notes": "KEPT! 15\" legroom to sofa, 34\" to TV wall, full pop-up storage retained!"
         }
-      ]
+      ],
+      "curtain_side": "right",
+      "tv_x_center": 43
+    },
+    "paul_window_nursery": {
+      "name": "I. Paul's Window-Side Nursery Draft",
+      "description": "Your custom opposite-side exploration: Oliver's crib & Babyletto by the Manhattan window (with left-side privacy curtains!) and the Urban sectional on the right wall.",
+      "kallax_variant": "kallax_5x5",
+      "curtain_front_y": 100,
+      "furniture": [
+        {
+          "id": "sofa_regular",
+          "label": "Urban Sofa",
+          "group": "sectional",
+          "x": 107,
+          "y": 37,
+          "size_x": 39,
+          "size_y": 66.5,
+          "height": 31,
+          "color": "#DFD7C8",
+          "status": "manufacturer",
+          "locked": false,
+          "keep_required": true,
+          "visible": true,
+          "drawer_side": null,
+          "drawer_pullout": 0,
+          "notes": "Full 106\" sectional on left window wall.",
+          "rot_steps": 2
+        },
+        {
+          "id": "sofa_chaise",
+          "label": "Urban Chaise",
+          "group": "sectional",
+          "x": 83.5,
+          "y": 1.5,
+          "size_x": 62.5,
+          "size_y": 39.5,
+          "height": 31,
+          "color": "#D7CEBD",
+          "status": "manufacturer",
+          "locked": false,
+          "keep_required": true,
+          "visible": true,
+          "drawer_side": null,
+          "drawer_pullout": 0,
+          "notes": "Cozy end-table lamp sits right beside chaise arm!",
+          "rot_steps": 2
+        },
+        {
+          "id": "kallax",
+          "label": "KALLAX 5\u00d75",
+          "group": "divider",
+          "x": 44,
+          "y": 0,
+          "size_x": 15.375,
+          "size_y": 71.625,
+          "height": 71.625,
+          "color": "#F7F6F2",
+          "status": "manufacturer",
+          "locked": false,
+          "keep_required": false,
+          "visible": true,
+          "drawer_side": "right",
+          "drawer_pullout": 12,
+          "notes": "4\u00d74 divider: zero chaise pinch, 25.6\" crib aisle, huge 52\" foyer.",
+          "rot_steps": 2
+        },
+        {
+          "id": "crib",
+          "label": "Oliver's Crib",
+          "group": "nursery",
+          "x": 5.5,
+          "y": 4,
+          "size_x": 30,
+          "size_y": 50,
+          "height": 36,
+          "color": "#C9A173",
+          "status": "confirmed",
+          "locked": false,
+          "keep_required": true,
+          "visible": true,
+          "drawer_side": null,
+          "drawer_pullout": 0,
+          "notes": "Lengthwise 50\"\u00d730\" crib in far-right corner."
+        },
+        {
+          "id": "babyletto",
+          "label": "White Babyletto",
+          "group": "nursery",
+          "x": 2,
+          "y": 54,
+          "size_x": 18,
+          "size_y": 42,
+          "height": 34,
+          "color": "#F3F2EE",
+          "status": "estimated",
+          "locked": false,
+          "keep_required": true,
+          "visible": true,
+          "drawer_side": "right",
+          "drawer_pullout": 12,
+          "notes": "Enclosed inside y=108\" curtains; 53\" clear passage opposite HEMNES!",
+          "rot_steps": 2
+        },
+        {
+          "id": "lamp_table",
+          "label": "Lamp Table (Chaise Side)",
+          "group": "boundary",
+          "x": 72,
+          "y": 59,
+          "size_x": 20,
+          "size_y": 30,
+          "height": 24,
+          "color": "#B38E68",
+          "status": "estimated",
+          "locked": false,
+          "keep_required": true,
+          "visible": true,
+          "drawer_side": null,
+          "drawer_pullout": 0,
+          "notes": "Repositioned beside chaise as functional reading/lamp end table, freeing 30\" at kitchen entry!"
+        },
+        {
+          "id": "hemnes",
+          "label": "Black HEMNES 8-Drw",
+          "group": "boundary",
+          "x": 12,
+          "y": 110,
+          "size_x": 63,
+          "size_y": 19.625,
+          "height": 37.75,
+          "color": "#262524",
+          "status": "manufacturer",
+          "locked": false,
+          "keep_required": true,
+          "visible": true,
+          "drawer_side": "bottom",
+          "drawer_pullout": 13,
+          "notes": "Flush against 12\" structural column (easier to anchor too!) -> creates a massive 71\" nominal / 53\" clear doorway!"
+        },
+        {
+          "id": "coffee_table",
+          "label": "Pop-Up Coffee Table",
+          "group": "optional",
+          "x": 46,
+          "y": 10,
+          "size_x": 24,
+          "size_y": 48,
+          "height": 17.4,
+          "color": "#5C4030",
+          "status": "manufacturer",
+          "locked": false,
+          "keep_required": false,
+          "visible": false,
+          "drawer_side": null,
+          "drawer_pullout": 0,
+          "notes": "Stored/removed."
+        }
+      ],
+      "curtain_side": "left",
+      "tv_x_center": 104.5
     }
+  },
+  "finishes": {
+    "curtains": "oatmeal",
+    "rug": "jute",
+    "crib": "oak",
+    "kallax": "white",
+    "tvMode": "frame_art"
   }
 }

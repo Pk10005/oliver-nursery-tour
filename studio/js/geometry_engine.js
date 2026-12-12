@@ -59,7 +59,17 @@ export function computeCurtainSpec(state) {
   const crib = f.crib;
 
   // Support placing the curtained nursery on EITHER the right wall ("right") OR left window wall ("left")!
-  const side = scenario.curtain_side || "right";
+  // Auto-detect from crib vs KALLAX positions if scenario.curtain_side isn't explicitly set.
+  let side = scenario.curtain_side;
+  if (!side) {
+    if (crib && crib.visible && kallax && kallax.visible) {
+      side = (crib.x + crib.size_x / 2) < (kallax.x + kallax.size_x / 2) ? "left" : "right";
+    } else if (crib && crib.visible) {
+      side = (crib.x + crib.size_x / 2) < (room.back_wall_width / 2) ? "left" : "right";
+    } else {
+      side = "right";
+    }
+  }
 
   let trackX = scenario.curtain_track_x;
   if (typeof trackX !== "number" || isNaN(trackX)) {
@@ -248,27 +258,45 @@ export function auditLayout(state) {
   const hemnes = f.hemnes;
   const coffee = f.coffee_table;
 
-  const sectionalLen = sofa && chaise ? (chaise.y + chaise.size_y) - sofa.y : 106;
+  const sectionalLen = sofa && chaise
+    ? Math.max((chaise.y + chaise.size_y) - Math.min(sofa.y, chaise.y), (sofa.y + sofa.size_y) - Math.min(sofa.y, chaise.y))
+    : 106;
   const sofaLengthSpare = round3(room.depth_to_cutoff - sectionalLen);
-  const sofaToShelf = sofa && kallax ? round3(kallax.x - (sofa.x + sofa.size_x)) : null;
-  const chaiseToShelf = chaise && kallax ? round3(kallax.x - (chaise.x + chaise.size_x)) : null;
-  const chaiseShelfYOverlap = chaise && kallax ? round3((kallax.y + kallax.size_y) - chaise.y) : 0;
-  const shelfToCrib = kallax && crib ? round3(crib.x - (kallax.x + kallax.size_x)) : null;
+
+  // Direction-aware horizontal aisles (handles BOTH classic right-nursery AND flipped left-window-nursery layouts!)
+  const sofaIsRightOfShelf = sofa && kallax && (sofa.x + sofa.size_x / 2) > (kallax.x + kallax.size_x / 2);
+  const cribIsLeftOfShelf = crib && kallax && (crib.x + crib.size_x / 2) < (kallax.x + kallax.size_x / 2);
+
+  const sofaToShelf = sofa && kallax
+    ? round3(sofaIsRightOfShelf ? (sofa.x - (kallax.x + kallax.size_x)) : (kallax.x - (sofa.x + sofa.size_x)))
+    : null;
+  const chaiseToShelf = chaise && kallax
+    ? round3(sofaIsRightOfShelf ? (chaise.x - (kallax.x + kallax.size_x)) : (kallax.x - (chaise.x + chaise.size_x)))
+    : null;
+  const chaiseShelfYOverlap = chaise && kallax
+    ? round3(Math.min(kallax.y + kallax.size_y, chaise.y + chaise.size_y) - Math.max(kallax.y, chaise.y))
+    : 0;
+  const shelfToCrib = kallax && crib
+    ? round3(cribIsLeftOfShelf ? (kallax.x - (crib.x + crib.size_x)) : (crib.x - (kallax.x + kallax.size_x)))
+    : null;
   const cribEndToBabyletto = crib && babyletto ? round3(babyletto.y - (crib.y + crib.size_y)) : null;
   const shelfEndToCutoff = kallax ? round3(room.depth_to_cutoff - (kallax.y + kallax.size_y)) : null;
 
   // Nominal entrance at boundary: right wall minus (HEMNES right edge)
   const hemnesRight = hemnes ? hemnes.x + hemnes.size_x : 105;
   const nominalEntrance = round3(room.back_wall_width - hemnesRight);
-  const babylettoDepth = babyletto && babyletto.visible ? babyletto.size_x : 0;
+  const babylettoOnRight = babyletto && babyletto.visible && (babyletto.x + babyletto.size_x / 2) > room.back_wall_width * 0.5;
+  const babylettoDepth = babylettoOnRight ? babyletto.size_x : 0;
   const modeledEntryPinch = round3(nominalEntrance - babylettoDepth);
 
-  // Actual diagonal pinch between HEMNES top-right corner and Babyletto bottom-left corner
+  // Actual diagonal pinch between HEMNES top-right corner and Babyletto (or full nominal entrance when Babyletto is on left wall)
   let actualEntryDiagonal = modeledEntryPinch;
-  if (hemnes && babyletto && babyletto.visible) {
+  if (hemnes && babylettoOnRight) {
     const dx = Math.max(0, babyletto.x - (hemnes.x + hemnes.size_x));
     const dy = Math.max(0, hemnes.y - (babyletto.y + babyletto.size_y));
     actualEntryDiagonal = round2(Math.hypot(dx, dy));
+  } else {
+    actualEntryDiagonal = nominalEntrance;
   }
 
   // Kitchen intrusion check relative to baseline living-face edge (y=110)
@@ -458,6 +486,56 @@ export function auditLayout(state) {
     curtainSpec,
     cribReachIssues
   };
+}
+
+export function ensureFinishes(state) {
+  if (!state.finishes) {
+    state.finishes = {
+      curtains: "oatmeal",
+      rug: "jute",
+      crib: "oak",
+      kallax: "white",
+      tvMode: "frame_art"
+    };
+  }
+  if (state.tv && !state.tv.wall) state.tv.wall = "back";
+  return state.finishes;
+}
+
+export function compareAllScenarios(state) {
+  const savedActive = state.meta.active_scenario;
+  const rows = [];
+  for (const [id, sc] of Object.entries(state.scenarios)) {
+    state.meta.active_scenario = id;
+    const audit = auditLayout(state);
+    const storage = computeStorageAudit(state);
+    const f = getFurnitureMap(sc);
+    const babylettoInside = f.babyletto && f.babyletto.visible
+      ? (audit.curtainSpec.side === "left"
+          ? (f.babyletto.x + f.babyletto.size_x <= audit.curtainSpec.trackX + 2 && f.babyletto.y + f.babyletto.size_y <= audit.curtainSpec.frontY + 2)
+          : (f.babyletto.x >= audit.curtainSpec.trackX - 2 && f.babyletto.y + f.babyletto.size_y <= audit.curtainSpec.frontY + 2))
+      : false;
+    rows.push({
+      id,
+      name: sc.name,
+      description: sc.description || "",
+      active: id === savedActive,
+      pass: audit.summary.pass,
+      tight: audit.summary.tight,
+      conflict: audit.summary.conflict,
+      entryDiag: audit.raw.actual_entry_diagonal,
+      chaiseOverlap: audit.raw.chaise_shelf_y_overlap,
+      cribAisle: audit.raw.shelf_to_crib,
+      kallaxLabel: storage.variantLabel,
+      storagePct: storage.coveragePct,
+      estKallaxCost: storage.totalKallaxEstCost,
+      babylettoInside,
+      coffeeKept: !!(f.coffee_table && f.coffee_table.visible),
+      curtainSide: audit.curtainSpec.side
+    });
+  }
+  state.meta.active_scenario = savedActive;
+  return rows;
 }
 
 function round1(n) { return Math.round(n * 10) / 10; }

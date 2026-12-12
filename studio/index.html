@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Oliver's Nursery + Living Room — 3D Walkthrough & Design Studio</title>
+  <title>Oliver's Residence Studio — Interactive 3D Walkthrough &amp; Architectural Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/styles.css" />
   <script type="importmap">
     {
@@ -16,39 +19,54 @@
 </head>
 <body>
   <div id="app-shell" class="app-shell">
-    <!-- Top Architectural Header -->
+    <!-- Refined Architectural Single-Row Header -->
     <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark">ON</div>
-        <div>
-          <h1>Oliver's Nursery Studio</h1>
-          <div class="brand-sub">146" × 110" NYC High-Rise • First-Person 3D + 2D CAD</div>
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-monogram">O</div>
+          <div class="brand-meta">
+            <h1>Oliver's Nursery Studio</h1>
+            <div class="brand-sub">146" × 110" NYC Residence · Architectural 2D/3D</div>
+          </div>
+        </div>
+
+        <div class="scenario-cluster">
+          <select id="scenario-select" class="scenario-select" aria-label="Active layout scenario"></select>
+          <button id="btn-scenarios-modal" class="btn subtle small" title="Create, rename, duplicate, or delete layouts">
+            <span data-icon="sliders"></span><span class="hide-sm">Manage</span>
+          </button>
+          <button id="btn-compare-modal" class="btn subtle small" title="Side-by-side executive layout scorecard">
+            <span data-icon="compare"></span><span class="hide-md">Compare</span>
+          </button>
         </div>
       </div>
 
       <div class="topbar-center">
-        <div style="display:flex; align-items:center; gap:4px;">
-          <select id="scenario-select" class="scenario-select" title="Switch layout scenario"></select>
-          <button id="btn-sc-new" class="btn small" title="Duplicate current layout as a new custom scenario">+ New</button>
-          <button id="btn-sc-rename" class="btn small" title="Rename current scenario">✎</button>
-          <button id="btn-sc-delete" class="btn small" title="Delete current scenario">🗑</button>
+        <div class="segmented" role="group" aria-label="Workspace View">
+          <button class="active" data-view-mode="split"><span data-icon="split"></span><span>Split</span></button>
+          <button data-view-mode="2d"><span data-icon="plan2d"></span><span>2D Plan</span></button>
+          <button data-view-mode="3d"><span data-icon="cube3d"></span><span>3D Walk</span></button>
         </div>
-        <div class="segmented" role="group" aria-label="Viewport Mode">
-          <button class="active" data-view-mode="split">Split 2D + 3D</button>
-          <button data-view-mode="2d">2D Plan</button>
-          <button data-view-mode="3d">Full 3D Walk</button>
-        </div>
-        <button id="btn-showcase-enter" class="btn showcase-pill small" title="Full-screen cinema view for Mom & Family">✨ Family Showcase</button>
       </div>
 
       <div class="topbar-right">
-        <div class="health-pills">
-          <span id="pill-pass" class="pill pass">✓ 0 Pass</span>
-          <span id="pill-tight" class="pill tight">⚠ 0 Tight</span>
-          <span id="pill-conflict" class="pill conflict">✕ 0 Conflict</span>
+        <div class="health-strip" id="health-strip" title="Click to compare all layouts">
+          <span id="pill-pass" class="dot-pill pass">0</span>
+          <span id="pill-tight" class="dot-pill tight">0</span>
+          <span id="pill-conflict" class="dot-pill conflict">0</span>
         </div>
-        <button id="btn-export-json" class="btn small" title="Download JSON backup">Export</button>
-        <button id="btn-save" class="btn primary small" title="Save layout & measurements">Save</button>
+        <button id="btn-showcase-enter" class="btn showcase-cta small" title="Launch Full-Screen Editorial Family Showcase">
+          <span data-icon="sparkles"></span><span>Showcase</span>
+        </button>
+        <button id="btn-share-modal" class="btn subtle small" title="Share Mom &amp; Family link">
+          <span data-icon="share"></span>
+        </button>
+        <button id="btn-export-json" class="btn subtle small" title="Download JSON backup">
+          <span data-icon="download"></span>
+        </button>
+        <button id="btn-save" class="btn primary small" title="Save layout &amp; measurements">
+          <span data-icon="save"></span><span class="hide-sm">Save</span>
+        </button>
       </div>
     </header>
 
@@ -57,104 +75,167 @@
       <section class="stage-wrap">
         <div class="stage-toolbar">
           <div class="toolbar-group">
-            <span style="font-size:11px; font-weight:700; color:var(--ink-muted); margin-right:2px;">2D LAYERS:</span>
-            <button class="chip active" data-layer="clearances">Clearances</button>
-            <button class="chip active" data-layer="drawers">Drawer & Fridge Swings</button>
-            <button class="chip active" data-layer="safeSleep">Safe-Sleep Buffer</button>
-            <button class="chip active" data-layer="tvCone">TV Sightline</button>
+            <span class="toolbar-label"><span data-icon="layers"></span> Layers</span>
+            <button class="chip active" data-layer="clearances">Dimensions</button>
+            <button class="chip active" data-layer="drawers">Swings</button>
+            <button class="chip active" data-layer="safeSleep">Safe-Sleep</button>
+            <button class="chip active" data-layer="tvCone">TV Cone</button>
             <button class="chip active" data-layer="sprinklers">Sprinklers</button>
-            <button class="chip" data-layer="tapeGrid">Painter's Tape Coords</button>
+            <button class="chip" data-layer="tapeGrid">Tape Grid</button>
           </div>
-          <div class="toolbar-group" style="font-size:11px; color:var(--ink-muted);">
-            <span>WASD / Arrows = Walk • Drag / Dbl-Click = Look 360°</span>
+          <div class="toolbar-group hint-text">
+            <span>WASD to walk · Drag 3D to look 360° · Smart-Snap active in 2D</span>
           </div>
         </div>
 
         <div id="viewports" class="viewports mode-split">
-          <!-- 2D Precision CAD Pane -->
+          <!-- 2D Precision CAD Blueprint -->
           <div class="pane pane-2d">
-            <div class="pane-badge">2D Interactive Editor &amp; Live Player Minimap</div>
+            <div class="pane-floating-top">
+              <div class="pane-badge">2D Architectural Plan</div>
+              <div class="zoom-controls">
+                <button id="btn-2d-zoom-in" class="icon-mini" title="Zoom In"><span data-icon="zoomIn"></span></button>
+                <button id="btn-2d-zoom-out" class="icon-mini" title="Zoom Out"><span data-icon="zoomOut"></span></button>
+                <button id="btn-2d-zoom-fit" class="icon-mini" title="Fit Room"><span data-icon="crosshair"></span></button>
+              </div>
+            </div>
+
             <div id="canvas-2d-wrap">
               <svg id="planner-svg" xmlns="http://www.w3.org/2000/svg"></svg>
             </div>
-            <!-- On-Canvas 2D Furniture Editor Bar -->
-            <div id="editor-2d-bar" class="selected-hud">
-              <span id="editor-2d-label" style="font-weight:650;">Drag furniture, ↔/↕ Curtain track, or ✥ TV — 3D updates live!</span>
-              <div class="nudge-btns">
-                <button id="btn-2d-rot" class="btn small" title="Rotate selected furniture or full L-sectional 90°">↻ Rotate 90°</button>
-                <button id="btn-2d-flip-curtain" class="btn small" title="Flip nursery curtains between Right Wall & Left Window Wall">⇄ Flip Curtain</button>
-                <button id="btn-2d-undo" class="btn small" title="Undo last move">↩ Undo</button>
-                <button id="btn-2d-reset" class="btn small" title="Reset scenario to default positions">↺ Reset</button>
+
+            <!-- Sleek On-Canvas 2D Action Dock -->
+            <div id="editor-2d-bar" class="dock-2d">
+              <span id="editor-2d-label" class="dock-2d-status">Drag furniture, curtain track, or TV — 3D updates live</span>
+              <div class="dock-2d-actions">
+                <button id="btn-2d-rot" class="btn subtle small" title="Rotate selected piece or full sectional 90°">
+                  <span data-icon="rotate"></span><span>Rotate</span>
+                </button>
+                <button id="btn-2d-flip-curtain" class="btn subtle small" title="Flip nursery curtains Left ↔ Right">
+                  <span data-icon="flip"></span><span>Flip Side</span>
+                </button>
+                <button id="btn-2d-undo" class="btn subtle small" title="Undo (⌘Z)">
+                  <span data-icon="undo"></span>
+                </button>
+                <button id="btn-2d-reset" class="btn subtle small" title="Reset defaults">
+                  <span data-icon="reset"></span>
+                </button>
               </div>
             </div>
           </div>
 
-          <!-- 3D Cinema First-Person Walkthrough Pane -->
+          <!-- 3D Cinema PBR First-Person Walkthrough -->
           <div class="pane pane-3d">
-            <!-- Studio Walk Controls -->
+            <!-- Studio Mode Floating Top Controls (Single-Line Compact Bar) -->
             <div class="fp-topbar studio-only">
-              <div class="segmented">
-                <button class="active" data-nav-mode="walk">Walk Inside</button>
-                <button data-nav-mode="orbit">Dollhouse</button>
+              <div class="fp-topbar-group">
+                <div class="segmented compact">
+                  <button class="active" data-nav-mode="walk">Walk</button>
+                  <button data-nav-mode="orbit">Orbit</button>
+                </div>
+                <div class="segmented compact" title="Camera Eye Height">
+                  <button class="active" data-eye="64">Adult</button>
+                  <button data-eye="40">Sofa</button>
+                  <button data-eye="36">Toddler</button>
+                </div>
+                <button id="btn-baby-carry" class="chip" title="Highlight 24&quot; infant-carrying envelope">Carry</button>
               </div>
-              <div class="segmented" title="Camera Eye Height">
-                <button class="active" data-eye="64">Adult</button>
-                <button data-eye="40">Sofa</button>
-                <button data-eye="36">Toddler</button>
+              <div class="fp-topbar-group">
+                <button id="btn-guided-tour" class="btn primary small">
+                  <span data-icon="play"></span><span>Tour</span>
+                </button>
+                <button id="btn-fps-lock" class="btn subtle small" title="Lock pointer for FPS mouse-look (ESC exits)">FPS</button>
+                <button id="btn-studio-hud-hide" class="btn subtle small" title="Clean View — Hide all panels (H)"><span data-icon="eyeOff"></span></button>
+                <button id="btn-studio-fullscreen" class="btn subtle small" title="Native Fullscreen (F)"><span data-icon="maximize"></span></button>
               </div>
-              <button id="btn-baby-carry" class="chip" title="Widen body collision to 24&quot; carrying envelope">Carrying Baby</button>
-              <button id="btn-guided-tour" class="btn primary small">▶ Guided Tour</button>
-              <button id="btn-fps-lock" class="btn small" title="True FPS mouse look (ESC to exit)">FPS Look</button>
-              <button id="btn-studio-hud-hide" class="btn small" title="Hide floating bars (H)">👁 Clean</button>
-              <button id="btn-studio-fullscreen" class="btn small" title="True Fullscreen (F)">⛶</button>
             </div>
 
-            <!-- Family Showcase Cinema Header (Visible in Showcase Mode!) -->
+            <!-- Editorial Family Showcase Header (Full-Screen Presentation Mode) -->
             <div class="showcase-header">
-              <div class="showcase-title-group">
-                <span class="showcase-eyebrow">OLIVER'S NEW NURSERY • FEBRUARY 2027</span>
-                <h2 id="showcase-scenario-label">Interactive 3D Apartment Walkthrough</h2>
+              <div id="showcase-scenario-trigger" class="showcase-title-group" title="Click to switch or compare layouts">
+                <span class="showcase-eyebrow">OLIVER'S RESIDENCE · FEBRUARY 2027</span>
+                <h2><span id="showcase-scenario-label">Interactive 3D Walkthrough</span><span data-icon="chevronDown" class="showcase-title-chevron"></span></h2>
               </div>
               <div class="showcase-header-actions">
-                <button id="btn-showcase-lookbook" class="glass-btn accent">📸 Real-Life Lookbook</button>
-                <button id="btn-showcase-compare" class="glass-btn">⇄ Next Layout</button>
-                <button id="btn-hud-hide" class="glass-btn subtle" title="Hide all overlays (H)">👁 Clean View</button>
-                <button id="btn-fullscreen-top" class="glass-btn subtle" title="True Fullscreen (F)">⛶ Fullscreen</button>
-                <button id="btn-showcase-exit" class="glass-btn subtle">Designer Studio</button>
+                <button id="btn-showcase-finishes" class="glass-btn" title="Live fabric &amp; wood finishes">
+                  <span data-icon="palette"></span><span>Finishes</span>
+                </button>
+                <button id="btn-showcase-lookbook" class="glass-btn accent">
+                  <span data-icon="image"></span><span>Photo Lookbook</span>
+                </button>
+                <button id="btn-showcase-compare" class="glass-btn">
+                  <span data-icon="compare"></span><span>Compare Layouts</span>
+                </button>
+                <button id="btn-hud-hide" class="glass-btn subtle" title="Clean View (H)"><span data-icon="eyeOff"></span></button>
+                <button id="btn-fullscreen-top" class="glass-btn subtle" title="Fullscreen (F)"><span data-icon="maximize"></span></button>
+                <button id="btn-showcase-exit" class="glass-btn subtle">Studio</button>
               </div>
             </div>
 
-            <!-- Tiny floating restore pill when Clean View (HUD hidden) is active -->
-            <button id="btn-hud-restore" class="hud-restore-pill" title="Show controls (H)">Show Controls (H) • ESC exits Fullscreen</button>
+            <!-- Live Showcase Finish Swatch Popover (For Wife & Mom!) -->
+            <div id="showcase-finish-popover" class="finish-popover">
+              <div class="finish-popover-head">
+                <span>Live Finish &amp; Mood Studio</span>
+                <button id="btn-close-finish-pop" class="glass-icon-btn" aria-label="Close"><span data-icon="close"></span></button>
+              </div>
+              <div id="showcase-finish-body" class="finish-popover-body"></div>
+            </div>
 
-            <!-- Welcome Overlay Card when opened via ?mode=tour -->
-            <div id="welcome-card" class="welcome-card">
-              <div class="welcome-inner">
-                <div class="showcase-eyebrow" style="color:#d6b28c;">WELCOME TO OUR NEW SPACE</div>
-                <h2>Walk Through Oliver's New Nursery</h2>
-                <p>Explore our redesigned NYC living room &amp; cozy retractable-curtain nursery in 3D. Drag anywhere to look 360°, tap the arrows to walk inside, or sit back and take a 23-second guided tour!</p>
-                <div class="welcome-actions">
-                  <button id="btn-welcome-tour" class="glass-btn accent large">▶ Start 23s Guided Tour</button>
-                  <button id="btn-welcome-explore" class="glass-btn large">Walk Around Myself</button>
-                  <button id="btn-welcome-photos" class="glass-btn large">📸 View Photo Mockups</button>
+            <!-- 5-Chapter Guided Story Tour Editorial Caption Bar -->
+            <div id="story-caption-bar" class="story-caption-bar">
+              <div class="story-caption-top">
+                <span id="story-chapter-title" class="story-title">Chapter 1 · Kitchen Arrival</span>
+                <button id="btn-story-stop" class="glass-icon-btn" title="End Guided Tour"><span data-icon="close"></span></button>
+              </div>
+              <p id="story-chapter-sub" class="story-sub"></p>
+              <div class="story-footer-row">
+                <div class="story-chapter-dots" role="group" aria-label="Story Chapters">
+                  <button class="story-dot active" data-story-jump="0" title="Chapter 1: Kitchen Arrival">1</button>
+                  <button class="story-dot" data-story-jump="1" title="Chapter 2: Living Room Lounge">2</button>
+                  <button class="story-dot" data-story-jump="2" title="Chapter 3: Evening Privacy in Motion">3</button>
+                  <button class="story-dot" data-story-jump="3" title="Chapter 4: Inside Oliver's Nursery">4</button>
+                  <button class="story-dot" data-story-jump="4" title="Chapter 5: Open Flow &amp; Flexibility">5</button>
+                </div>
+                <div class="story-progress-track">
+                  <div id="story-progress-fill" class="story-progress-fill"></div>
                 </div>
               </div>
             </div>
 
+            <!-- Editorial Welcome Overlay (?mode=tour for Mom & Wife) -->
+            <div id="welcome-card" class="welcome-card">
+              <div class="welcome-inner">
+                <span class="showcase-eyebrow" style="color:#d8b58e;">INTERACTIVE RESIDENCE PREVIEW</span>
+                <h2>Welcome to Oliver's New Nursery</h2>
+                <p>Explore our redesigned NYC living room and private curtained nursery in real-time 3D. Take a 5-chapter guided cinema tour (complete with evening privacy lighting), test curtain colors live, or browse our photorealistic lookbook.</p>
+                <div class="welcome-actions">
+                  <button id="btn-welcome-tour" class="glass-btn accent large">
+                    <span data-icon="play"></span><span>Start Guided Story Tour</span>
+                  </button>
+                  <button id="btn-welcome-explore" class="glass-btn large">Explore Freely</button>
+                  <button id="btn-welcome-photos" class="glass-btn large">
+                    <span data-icon="image"></span><span>Photo Lookbook</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <button id="btn-hud-restore" class="hud-restore-pill">Show Controls (H)</button>
             <div id="pinch-hud" class="pinch-hud"></div>
 
             <div id="viewport-3d"></div>
 
-            <!-- Compact On-Screen Walk Pad for Trackpad / Phone / iPad -->
-            <div id="walk-pad" class="walk-pad" title="Click or hold to stroll through the apartment">
-              <button data-walk-btn="turnL" title="Turn Left">↺</button>
-              <button data-walk-btn="fwd" title="Walk Forward (W / ↑)">↑</button>
-              <button data-walk-btn="turnR" title="Turn Right">↻</button>
-              <button data-walk-btn="left" title="Strafe Left (A / ←)">←</button>
-              <button data-walk-btn="back" title="Walk Back (S / ↓)">↓</button>
-              <button data-walk-btn="right" title="Strafe Right (D / →)">→</button>
+            <!-- Subtle Translucent Walk Pad for Trackpad / iPhone / iPad -->
+            <div id="walk-pad" class="walk-pad" title="Hold to stroll smoothly">
+              <button data-walk-btn="turnL" aria-label="Turn Left">↺</button>
+              <button data-walk-btn="fwd" aria-label="Walk Forward">↑</button>
+              <button data-walk-btn="turnR" aria-label="Turn Right">↻</button>
+              <button data-walk-btn="left" aria-label="Strafe Left">←</button>
+              <button data-walk-btn="back" aria-label="Walk Back">↓</button>
+              <button data-walk-btn="right" aria-label="Strafe Right">→</button>
             </div>
 
+            <!-- Sleek Floating Bottom 3D Dock -->
             <div class="overlay-3d-controls">
               <div class="toolbar-group">
                 <button class="btn small" data-cam="north_star">Kitchen</button>
@@ -165,54 +246,64 @@
                 <button class="btn small" data-cam="isometric">Iso</button>
               </div>
               <div class="toolbar-group">
-                <button id="btn-showcase-tour-dock" class="btn primary small showcase-only-inline">▶ Tour</button>
+                <button id="btn-showcase-tour-dock" class="btn primary small showcase-only-inline">
+                  <span data-icon="play"></span><span>Story Tour</span>
+                </button>
                 <label class="ctrl-inline">
-                  Curtain
+                  <span>Curtain</span>
                   <input id="curtain-slider-3d" type="range" min="0" max="100" value="18" />
                 </label>
-                <button id="btn-tv-swing-3d" class="chip" title="Cycle TV arm: Flush (4&quot;) → Mid (14&quot;) → Swung Out (24&quot;)">TV: Flush</button>
-                <div class="segmented">
-                  <button class="active" data-light="daytime">Day</button>
-                  <button data-light="golden">Sunset</button>
-                  <button data-light="evening">Night</button>
+                <button id="btn-tv-swing-3d" class="chip" title="Cycle articulating TV mount: Flush → Mid → Pulled Out">
+                  <span data-icon="tv"></span><span id="tv-swing-label">TV Flush</span>
+                </button>
+                <div class="segmented compact">
+                  <button class="active" data-light="daytime" title="Daylight"><span data-icon="sun"></span></button>
+                  <button data-light="golden" title="Golden Hour"><span data-icon="sunset"></span></button>
+                  <button data-light="evening" title="Cozy Evening"><span data-icon="moon"></span></button>
                 </div>
-                <button id="btn-xray-3d" class="chip studio-only-inline">X-Ray</button>
-                <button id="btn-snap-3d" class="btn small studio-only-inline">PNG</button>
+                <button id="btn-xray-3d" class="chip studio-only-inline" title="Safety &amp; Clearance X-Ray">X-Ray</button>
+                <button id="btn-snap-3d" class="btn subtle small studio-only-inline" title="Export 3D PNG Snapshot"><span data-icon="camera"></span></button>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Right Inspector -->
+      <!-- Architectural Right Inspector -->
       <aside class="inspector">
-        <nav class="tabs">
+        <nav class="tabs" role="tablist">
           <button class="tab-btn active" data-tab="audit">Audit</button>
+          <button class="tab-btn" data-tab="style">Style</button>
           <button class="tab-btn" data-tab="survey">Survey</button>
           <button class="tab-btn" data-tab="kallax">KALLAX</button>
           <button class="tab-btn" data-tab="curtain">Curtain/TV</button>
           <button class="tab-btn" data-tab="bom">BOM</button>
-          <button class="tab-btn" data-tab="gallery">Gallery</button>
+          <button class="tab-btn" data-tab="gallery">Photos</button>
         </nav>
         <div id="inspector-body" class="inspector-body"></div>
       </aside>
     </main>
   </div>
 
-  <!-- Full-Screen Photo Lookbook Modal (For Mom & Spouse!) -->
+  <!-- Bespoke Frosted-Glass App Modal (Scenario Manager / Comparison Matrix / Share) -->
+  <div id="app-modal" class="app-modal">
+    <div id="app-modal-content" class="modal-card"></div>
+  </div>
+
+  <!-- Full-Screen Editorial Photo Lookbook Modal -->
   <div id="lookbook-modal" class="lookbook-modal">
     <div class="lookbook-shell">
       <div class="lookbook-top">
         <div>
-          <div class="showcase-eyebrow" style="color:#d6b28c;">REAL-LIFE PHOTOREALISTIC LOOKBOOK</div>
+          <span class="showcase-eyebrow" style="color:#d8b58e;">PHOTOREALISTIC CONCEPT LOOKBOOK</span>
           <h3 id="lookbook-title">Daytime — Curtains Open</h3>
         </div>
-        <button id="btn-lookbook-close" class="glass-btn">✕ Close</button>
+        <button id="btn-lookbook-close" class="glass-btn"><span data-icon="close"></span><span>Close</span></button>
       </div>
       <div class="lookbook-stage">
-        <button id="btn-lookbook-prev" class="lookbook-nav">‹</button>
+        <button id="btn-lookbook-prev" class="lookbook-nav" aria-label="Previous">‹</button>
         <img id="lookbook-img" src="" alt="Nursery Mockup" />
-        <button id="btn-lookbook-next" class="lookbook-nav">›</button>
+        <button id="btn-lookbook-next" class="lookbook-nav" aria-label="Next">›</button>
       </div>
       <div class="lookbook-footer">
         <p id="lookbook-caption"></p>

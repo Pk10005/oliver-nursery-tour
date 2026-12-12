@@ -1,13 +1,15 @@
 /**
- * panels.js
- * Renders the 6 right-hand inspector tabs:
- * Audit | Survey | KALLAX | Curtain & TV | BOM & Build | Gallery
+ * panels.js — Enterprise Architectural Inspector Panels
+ * Tabs: Audit | Style | Survey | KALLAX | Curtain/TV | BOM | Gallery
  */
 import {
   getActiveScenario,
   getFurnitureMap,
-  computeStorageAudit
+  computeStorageAudit,
+  ensureFinishes
 } from "./geometry_engine.js";
+import { FINISH_PALETTES } from "./textures.js";
+import { ICONS } from "./icons.js";
 
 const BOM_ITEMS = [
   { id: "kallax_unit", cat: "Storage", name: "IKEA KALLAX Shelf Unit (White, 5×5 or 4×4)", vendor: "IKEA", est: 249, url: "https://www.ikea.com/us/en/p/kallax-shelf-unit-white-70301537/" },
@@ -21,15 +23,15 @@ const BOM_ITEMS = [
 ];
 
 const BUILDOUT_STEPS = [
-  { id: "s1", phase: "Week 1 (Dec 12–18)", text: "Complete 15-min field survey & enter all 13 measurements in Survey tab" },
-  { id: "s2", phase: "Week 1 (Dec 12–18)", text: "Email building super: ceiling/wall substrate, sprinkler rule, window guards" },
-  { id: "s3", phase: "Week 1 (Dec 12–18)", text: "Run Painter's Tape Floor Test + cardboard KALLAX sightline check with spouse" },
-  { id: "s4", phase: "Week 2 (Dec 19–25)", text: "Lock final layout (5×5 vs 4×4 KALLAX) & place IKEA + custom-cut track orders" },
-  { id: "s5", phase: "Week 3 (Jan 2–8)", text: "Order oatmeal curtains (matched to exact ceiling drop), TV mount & anchors" },
-  { id: "s6", phase: "Week 4 (Jan 9–15)", text: "Purge/box old TV console & coffee table items; map into KALLAX cubbies" },
-  { id: "s7", phase: "Week 5 (Jan 16–22)", text: "Build Weekend Day 1: Rotate sectional, set HEMNES, assemble & anchor KALLAX" },
-  { id: "s8", phase: "Week 5 (Jan 16–22)", text: "Build Weekend Day 2: Mount TV + hide cords, install ceiling track & curtains" },
-  { id: "s9", phase: "Week 6 (Jan 23–30)", text: "Final AAP Safe-Sleep & Toddler-Proof Audit (empty crib, 36\" reach, temp/airflow)" }
+  { id: "s1", phase: "Week 1 · Dec 12–18", text: "Complete 15-min field survey & enter all 13 measurements in Survey tab" },
+  { id: "s2", phase: "Week 1 · Dec 12–18", text: "Email building super: ceiling/wall substrate, sprinkler rule, window guards" },
+  { id: "s3", phase: "Week 1 · Dec 12–18", text: "Run Painter's Tape Floor Test + cardboard KALLAX sightline check with spouse" },
+  { id: "s4", phase: "Week 2 · Dec 19–25", text: "Lock final layout (5×5 vs 4×4 KALLAX) & place IKEA + custom-cut track orders" },
+  { id: "s5", phase: "Week 3 · Jan 2–8", text: "Order oatmeal curtains (matched to exact ceiling drop), TV mount & anchors" },
+  { id: "s6", phase: "Week 4 · Jan 9–15", text: "Purge/box old TV console & coffee table items; map into KALLAX cubbies" },
+  { id: "s7", phase: "Week 5 · Jan 16–22", text: "Build Weekend Day 1: Rotate sectional, set HEMNES, assemble & anchor KALLAX" },
+  { id: "s8", phase: "Week 5 · Jan 16–22", text: "Build Weekend Day 2: Mount TV + hide cords, install ceiling track & curtains" },
+  { id: "s9", phase: "Week 6 · Jan 23–30", text: "Final AAP Safe-Sleep & Toddler-Proof Audit (empty crib, 36\" reach, temp/airflow)" }
 ];
 
 export function renderInspector({
@@ -40,12 +42,14 @@ export function renderInspector({
   selectedId,
   rendersList,
   onStateMutate,
-  onSelectFurniture,
   onOpenLightbox
 }) {
   if (activeTab === "audit") {
     container.innerHTML = buildAuditHTML(state, audit, selectedId);
-    wireAuditEvents(container, state, selectedId, onStateMutate, onSelectFurniture);
+    wireAuditEvents(container, state, selectedId, onStateMutate);
+  } else if (activeTab === "style") {
+    container.innerHTML = buildStyleHTML(state);
+    wireStyleEvents(container, state, onStateMutate);
   } else if (activeTab === "survey") {
     container.innerHTML = buildSurveyHTML(state);
     wireSurveyEvents(container, state, onStateMutate);
@@ -74,15 +78,14 @@ function buildAuditHTML(state, audit, selectedId) {
   const sel = selectedId ? f[selectedId] : null;
 
   let html = `
-    <div class="card" style="background: var(--bg-subtle); border-style: dashed;">
-      <div style="font-weight: 700; font-size: 12px; margin-bottom: 3px;">${scenario.name}</div>
-      <div style="font-size: 11.5px; color: var(--ink-muted);">${scenario.description}</div>
+    <div class="card card-muted">
+      <div style="font-weight: 650; font-size: 12.5px; margin-bottom: 3px;">${scenario.name}</div>
+      <div style="font-size: 11.5px; color: var(--ink-muted); line-height: 1.45;">${scenario.description || ""}</div>
     </div>
   `;
 
-  // Collisions & Drawer Conflicts
   if (audit.collisions.length > 0 || audit.drawerConflicts.length > 0) {
-    html += `<div class="section-title">Active Collisions & Drawer Blocks</div>`;
+    html += `<div class="section-title">Active Collisions &amp; Drawer Blocks</div>`;
     for (const c of audit.collisions) {
       html += `<div class="card danger"><strong>Collision:</strong> ${c.label}</div>`;
     }
@@ -91,27 +94,26 @@ function buildAuditHTML(state, audit, selectedId) {
     }
   }
 
-  // Selected Furniture Quick Inspector
   if (sel) {
     html += `
-      <div class="section-title">Selected: ${sel.label}</div>
+      <div class="section-title">Selected · ${sel.label}</div>
       <div class="card">
-        <div class="metric-row" style="margin-bottom:6px;">
-          <span style="font-size:11.5px; color:var(--ink-muted);">Pos (${sel.x}", ${sel.y}") • Size ${sel.size_x}"×${sel.size_y}"×${sel.height}"</span>
+        <div class="metric-row" style="margin-bottom:8px;">
+          <span class="mono-subtle">(${sel.x}", ${sel.y}") · ${sel.size_x}"×${sel.size_y}"×${sel.height}"</span>
           <span class="pill neutral">${sel.status}</span>
         </div>
-        <div style="display:flex; gap:5px; flex-wrap:wrap;">
+        <div class="btn-row">
           <button class="btn small" data-nudge="0,-1">↑ Back</button>
           <button class="btn small" data-nudge="0,1">↓ Kitchen</button>
           <button class="btn small" data-nudge="-1,0">← Window</button>
           <button class="btn small" data-nudge="1,0">→ Right</button>
-          <button class="btn small" data-rotate-sel>↻ Rotate 90°</button>
+          <button class="btn small" data-rotate-sel>${ICONS.rotate} Rotate 90°</button>
           ${sel.id === "coffee_table" ? `<button class="btn small" data-toggle-coffee>${sel.visible ? "Hide Table" : "Show Table"}</button>` : ""}
         </div>
         ${sel.group === "sectional" ? `
-          <div style="margin-top:8px; padding-top:7px; border-top:1px solid var(--bg-subtle);">
-            <div style="font-size:10px; font-weight:700; color:var(--ink-muted); margin-bottom:4px;">SNAP FULL 106" SECTIONAL CLEANLY TO WALL:</div>
-            <div style="display:flex; gap:4px; flex-wrap:wrap;">
+          <div class="sub-divider">
+            <div class="micro-label">Snap Rigid 106" Sectional to Wall</div>
+            <div class="btn-row">
               <button class="btn small" data-sofa-snap="left">Left Window</button>
               <button class="btn small" data-sofa-snap="back">Back Wall</button>
               <button class="btn small" data-sofa-snap="right">Right Wall</button>
@@ -119,23 +121,22 @@ function buildAuditHTML(state, audit, selectedId) {
             </div>
           </div>
         ` : ""}
-        <div class="metric-meta" style="margin-top:6px;">${sel.notes || ""}</div>
+        <div class="metric-meta" style="margin-top:7px;">${sel.notes || ""}</div>
       </div>
     `;
   } else {
     html += `
-      <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
-        <span style="font-size:11.5px; color:var(--ink-muted);">Tip: Drag any piece on the 2D plan to test clearances live.</span>
-        <button class="btn small" data-toggle-coffee>${f.coffee_table?.visible ? "Hide Coffee Table" : "+ Test Coffee Table"}</button>
+      <div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <span style="font-size:11.5px; color:var(--ink-muted);">Click or drag any piece in 2D to inspect &amp; align.</span>
+        <button class="btn small" data-toggle-coffee>${f.coffee_table?.visible ? "Hide Coffee Table" : "Test Coffee Table"}</button>
       </div>
     `;
   }
 
-  // Clearance Audit Metrics
-  html += `<div class="section-title">Mathematical Clearance Audit</div>`;
+  html += `<div class="section-title">Clearance Scorecard</div>`;
   for (const m of audit.metrics) {
     const cls = m.status === "pass" ? "good" : m.status === "tight" ? "warn" : "danger";
-    const pillText = m.status === "pass" ? "OK" : m.status === "tight" ? "Tight" : "Pinch / Risk";
+    const pillText = m.status === "pass" ? "Pass" : m.status === "tight" ? "Tight" : "Pinch";
     html += `
       <div class="card ${cls}">
         <div class="metric-row">
@@ -153,8 +154,7 @@ function buildAuditHTML(state, audit, selectedId) {
     `;
   }
 
-  // Safe Sleep & NYC Sprinkler Alerts
-  html += `<div class="section-title">Safe-Sleep & NYC Sprinkler Checks</div>`;
+  html += `<div class="section-title">Safe-Sleep &amp; NYC Sprinkler Checks</div>`;
   for (const issue of audit.cribReachIssues) {
     html += `<div class="card warn"><strong>Crib Reach:</strong> ${issue}</div>`;
   }
@@ -162,11 +162,11 @@ function buildAuditHTML(state, audit, selectedId) {
   if (spWarnings.length > 0 && (state.curtain.mesh_header_in || 0) < 18) {
     html += `
       <div class="card warn">
-        <strong>NYC Ceiling Sprinkler Notice:</strong> Track passes within ${spWarnings[0].minDist}" of a ceiling sprinkler (or encloses one). Confirm NFPA 18" clearance with building super — you can preview an <strong>18" Breathable Mesh Header</strong> in the <em>Curtain & TV</em> tab.
+        <strong>NYC Ceiling Sprinkler Notice:</strong> Track passes within ${spWarnings[0].minDist}" of a concealed sprinkler. Verify NFPA 18" clearance with your super or preview an <strong>18" Breathable Mesh Header</strong> in <em>Curtain/TV</em>.
       </div>
     `;
   } else {
-    html += `<div class="card good"><strong>Sprinkler Header:</strong> ${state.curtain.mesh_header_in >= 18 ? '18" breathable mesh top enabled in model.' : "Track stays clear of modeled sprinkler zones (verify real coordinates on site)."}</div>`;
+    html += `<div class="card good"><strong>Sprinkler Clearance:</strong> ${state.curtain.mesh_header_in >= 18 ? '18" breathable mesh top enabled.' : "Track stays clear of modeled sprinkler heads (confirm coordinates on site)."}</div>`;
   }
 
   return html;
@@ -184,24 +184,24 @@ function wireAuditEvents(container, state, selectedId, onStateMutate) {
       const targets = item.group === "sectional"
         ? scenario.furniture.filter((i) => i.group === "sectional")
         : [item];
+      const minX = Math.min(...targets.map((t) => t.x));
+      const maxX = Math.max(...targets.map((t) => t.x + t.size_x));
+      const minY = Math.min(...targets.map((t) => t.y));
+      const maxY = Math.max(...targets.map((t) => t.y + t.size_y));
+      const sDx = Math.max(-minX, Math.min(state.room.back_wall_width - maxX, dx));
+      const sDy = Math.max(-minY, Math.min(state.room.depth_to_cutoff + 30 - maxY, dy));
       for (const t of targets) {
-        t.x = Math.max(0, Math.min(state.room.back_wall_width - t.size_x, Math.round((t.x + dx) * 4) / 4));
-        t.y = Math.max(0, Math.min(state.room.depth_to_cutoff + 30 - t.size_y, Math.round((t.y + dy) * 4) / 4));
+        t.x = Math.round((t.x + sDx) * 4) / 4;
+        t.y = Math.round((t.y + sDy) * 4) / 4;
       }
       onStateMutate();
     });
   });
 
-  const rotBtn = container.querySelector("[data-rotate-sel]");
-  if (rotBtn && selectedId && f[selectedId]) {
-    rotBtn.addEventListener("click", () => {
-      if (window._rotateSelectedFurniture) {
-        window._rotateSelectedFurniture();
-      }
-    });
-  }
+  container.querySelector("[data-rotate-sel]")?.addEventListener("click", () => {
+    window._rotateSelectedFurniture?.();
+  });
 
-  // 1-click clean wall-snaps for the full rigid 106" West Elm Urban Sectional (zero unrealistic splits!)
   container.querySelectorAll("[data-sofa-snap]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const wall = btn.getAttribute("data-sofa-snap");
@@ -236,6 +236,59 @@ function wireAuditEvents(container, state, selectedId, onStateMutate) {
   });
 }
 
+function buildStyleHTML(state) {
+  const fin = ensureFinishes(state);
+
+  const renderSwatches = (category, items, activeKey) => `
+    <div class="swatch-grid">
+      ${Object.entries(items).map(([key, item]) => `
+        <button class="swatch-btn ${key === activeKey ? "active" : ""}" data-finish="${category}:${key}">
+          <span class="swatch-dot" style="background:${item.swatch || "#ccc"};"></span>
+          <span>${item.name}</span>
+        </button>
+      `).join("")}
+    </div>
+  `;
+
+  return `
+    <div class="card card-accent">
+      <strong>Live Material &amp; Aesthetic Studio:</strong> Experiment with drapery tones, rugs, crib woods, KALLAX finishes, and Frame-mode TV artwork in real time without changing dimensions.
+    </div>
+
+    <div class="section-title">Nursery Privacy Drapery Fabric</div>
+    <div class="card">${renderSwatches("curtains", FINISH_PALETTES.curtains, fin.curtains)}</div>
+
+    <div class="section-title">Living Room Area Rug</div>
+    <div class="card">${renderSwatches("rug", FINISH_PALETTES.rugs, fin.rug)}</div>
+
+    <div class="section-title">Crib Wood Finish</div>
+    <div class="card">${renderSwatches("crib", FINISH_PALETTES.crib, fin.crib)}</div>
+
+    <div class="section-title">KALLAX Divider Finish</div>
+    <div class="card">${renderSwatches("kallax", FINISH_PALETTES.kallax, fin.kallax)}</div>
+
+    <div class="section-title">Wall-Mounted TV Display Mode</div>
+    <div class="card">
+      <div class="btn-row">
+        ${Object.entries(FINISH_PALETTES.tvMode).map(([key, item]) => `
+          <button class="btn small ${key === fin.tvMode ? "primary" : ""}" data-finish="tvMode:${key}">${item.name}</button>
+        `).join("")}
+      </div>
+    </div>
+  `;
+}
+
+function wireStyleEvents(container, state, onStateMutate) {
+  const fin = ensureFinishes(state);
+  container.querySelectorAll("[data-finish]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const [cat, key] = btn.getAttribute("data-finish").split(":");
+      fin[cat] = key;
+      onStateMutate();
+    });
+  });
+}
+
 function buildSurveyHTML(state) {
   const r = state.room;
   const f = getFurnitureMap(getActiveScenario(state));
@@ -244,11 +297,11 @@ function buildSurveyHTML(state) {
   const crib = f.crib;
 
   return `
-    <div class="card" style="background:var(--accent-soft); border-color:#dfc4ac;">
-      <strong>Live Field Measurement Workbench:</strong> Enter real tape-measure numbers from <code>docs/field_survey_sheet.md</code>. Every edit immediately updates 2D, 3D, clearances, and the curtain cut calculator.
+    <div class="card card-accent">
+      <strong>Field Measurement Workbench:</strong> Enter real tape-measure numbers from <code>docs/field_survey_sheet.md</code>. Every edit updates 2D, 3D, clearances, and curtain cut specs immediately.
     </div>
 
-    <div class="section-title">Room & Boundary Dimensions (Inches)</div>
+    <div class="section-title">Room &amp; Boundary Dimensions (Inches)</div>
     <div class="card">
       <div class="field-grid">
         <label>Back Wall Width <small>Confirmed: 146"</small></label>
@@ -257,7 +310,7 @@ function buildSurveyHTML(state) {
         <label>Depth to Cutoff <small>Approx confirmed: 110"</small></label>
         <input type="number" step="0.25" data-room="depth_to_cutoff" value="${r.depth_to_cutoff}" />
 
-        <label>Cutoff Edge Meaning <small>CRITICAL: Which HEMNES face?</small></label>
+        <label>Cutoff Edge Meaning <small>Which HEMNES face?</small></label>
         <select data-room="cutoff_reference_edge">
           <option value="living_face" ${r.cutoff_reference_edge === "living_face" ? "selected" : ""}>Living-Facing</option>
           <option value="kitchen_face" ${r.cutoff_reference_edge === "kitchen_face" ? "selected" : ""}>Kitchen-Facing</option>
@@ -269,7 +322,7 @@ function buildSurveyHTML(state) {
         <label>Right Wall to Fridge <small>TBD — Measure on site</small></label>
         <input type="number" step="0.5" data-room="right_wall_to_fridge" value="${r.right_wall_to_fridge}" />
 
-        <label>Ceiling Height <small>TBD — Sets curtain drop!</small></label>
+        <label>Ceiling Height <small>TBD — Sets curtain drop</small></label>
         <input type="number" step="0.5" data-room="ceiling_height" value="${r.ceiling_height}" />
 
         <label>Overhead Soffit Drop <small>TBD — At kitchen beam</small></label>
@@ -282,33 +335,28 @@ function buildSurveyHTML(state) {
       <div class="field-grid">
         <label>Babyletto Width (along wall) <small>Est: 42"</small></label>
         <input type="number" step="0.25" data-furn="babyletto.size_y" value="${baby.size_y}" />
-
         <label>Babyletto Depth <small>Est: 18"</small></label>
         <input type="number" step="0.25" data-furn="babyletto.size_x" value="${baby.size_x}" />
-
         <label>Babyletto Height <small>Est: 34"</small></label>
         <input type="number" step="0.25" data-furn="babyletto.height" value="${baby.height}" />
-
         <label>Lamp Table Width (X) <small>Est: 30"</small></label>
         <input type="number" step="0.25" data-furn="lamp_table.size_x" value="${lamp.size_x}" />
-
         <label>Lamp Table Depth (Y) <small>Est: 20"</small></label>
         <input type="number" step="0.25" data-furn="lamp_table.size_y" value="${lamp.size_y}" />
-
-        <label>Crib Height <small>Est: 36" (Footprint 50×30 confirmed)</small></label>
+        <label>Crib Height <small>Est: 36" (50×30 confirmed)</small></label>
         <input type="number" step="0.5" data-furn="crib.height" value="${crib.height}" />
       </div>
     </div>
 
-    <div class="section-title">Concealed Ceiling Sprinklers (Measure from Back-Left)</div>
+    <div class="section-title">Concealed Ceiling Sprinklers (X, Y from Back-Left)</div>
     <div class="card">
       <div class="field-grid">
-        <label>Sprinkler #1 X / Y <small>Distance from Left wall / Back wall</small></label>
+        <label>Sprinkler #1 X / Y <small>Left wall / Back wall</small></label>
         <div style="display:flex; gap:4px;">
           <input type="number" step="1" data-sprinkler="0.x" value="${r.sprinklers[0].x}" />
           <input type="number" step="1" data-sprinkler="0.y" value="${r.sprinklers[0].y}" />
         </div>
-        <label>Sprinkler #2 X / Y <small>Distance from Left wall / Back wall</small></label>
+        <label>Sprinkler #2 X / Y <small>Left wall / Back wall</small></label>
         <div style="display:flex; gap:4px;">
           <input type="number" step="1" data-sprinkler="1.x" value="${r.sprinklers[1].x}" />
           <input type="number" step="1" data-sprinkler="1.y" value="${r.sprinklers[1].y}" />
@@ -326,9 +374,7 @@ function wireSurveyEvents(container, state, onStateMutate) {
     el.addEventListener("change", () => {
       const key = el.getAttribute("data-room");
       state.room[key] = el.tagName === "SELECT" ? el.value : parseFloat(el.value) || 0;
-      if (key === "right_wall_to_fridge") {
-        state.room.fridge.y = state.room.right_wall_to_fridge;
-      }
+      if (key === "right_wall_to_fridge") state.room.fridge.y = state.room.right_wall_to_fridge;
       onStateMutate();
     });
   });
@@ -339,14 +385,8 @@ function wireSurveyEvents(container, state, onStateMutate) {
       const val = parseFloat(el.value);
       if (f[id] && !isNaN(val) && val > 2) {
         f[id][prop] = val;
-        // Keep right-wall items flush to right wall
-        if (id === "babyletto" && prop === "size_x") {
-          f[id].x = state.room.back_wall_width - val;
-        }
-        // Keep HEMNES adjacent to lamp table when lamp table width changes
-        if (id === "lamp_table" && prop === "size_x" && f.hemnes) {
-          f.hemnes.x = f.lamp_table.x + val;
-        }
+        if (id === "babyletto" && prop === "size_x") f[id].x = state.room.back_wall_width - val;
+        if (id === "lamp_table" && prop === "size_x" && f.hemnes) f.hemnes.x = f.lamp_table.x + val;
         onStateMutate();
       }
     });
@@ -392,25 +432,26 @@ function buildKallaxHTML(state, storage) {
   gridHTML += `</div>`;
 
   return `
-    <div class="section-title">Divider Size & Interactive Cubby Planner</div>
+    <div class="section-title">Divider Size &amp; Interactive Cubby Planner</div>
     <div class="card">
-      <div style="display:flex; gap:6px; margin-bottom:10px;">
-        <button class="btn small ${cols === 5 ? "primary" : ""}" data-kallax-size="5">5×5 (71.6" L/H)</button>
-        <button class="btn small ${cols === 4 ? "primary" : ""}" data-kallax-size="4">4×4 (57.9" L/H — Zero Pinch)</button>
+      <div class="btn-row" style="margin-bottom:10px;">
+        <button class="btn small ${cols === 5 ? "primary" : ""}" data-kallax-size="5">5×5 (71.6")</button>
+        <button class="btn small ${cols === 4 ? "primary" : ""}" data-kallax-size="4">4×4 (57.9")</button>
+        <button class="btn small ${cols === 3 ? "primary" : ""}" data-kallax-size="3">3×4 (43.9")</button>
       </div>
       <div style="font-size:11px; color:var(--ink-muted); margin-bottom:7px;">
-        Click any cubby below to cycle: <strong>Open → 2-Drawer → Door → Woven Basket</strong> (updates 3D live!). Keep top row open for daylight.
+        Click any cubby to cycle <strong>Open → 2-Drawer → Door → Woven Basket</strong> (updates 3D live).
       </div>
       ${gridHTML}
-      <div style="display:flex; gap:6px; flex-wrap:wrap; font-size:11px;">
-        <span class="pill neutral">Open: ${storage.counts.open}</span>
-        <span class="pill neutral">2-Drawer: ${storage.counts.drawers_2}</span>
-        <span class="pill neutral">Door: ${storage.counts.door}</span>
-        <span class="pill neutral">Basket: ${storage.counts.basket}</span>
+      <div style="display:flex; gap:5px; flex-wrap:wrap;">
+        <span class="pill neutral">Open ${storage.counts.open}</span>
+        <span class="pill neutral">2-Drw ${storage.counts.drawers_2}</span>
+        <span class="pill neutral">Door ${storage.counts.door}</span>
+        <span class="pill neutral">Basket ${storage.counts.basket}</span>
       </div>
     </div>
 
-    <div class="section-title">Real Usable Storage Audit</div>
+    <div class="section-title">Real Usable Storage Capacity</div>
     <div class="card ${storage.coveragePct >= 100 ? "good" : "warn"}">
       <div class="metric-row">
         <strong>Usable Capacity Coverage</strong>
@@ -420,17 +461,17 @@ function buildKallaxHTML(state, storage) {
         <div class="progress-fill" style="width: ${Math.min(100, storage.coveragePct)}%;"></div>
       </div>
       <div class="metric-meta" style="color:var(--ink);">
-        Total KALLAX usable: <strong>${storage.totalUsableCuIn.toLocaleString()} cu in</strong> (${storage.closedUsableCuIn.toLocaleString()} closed)<br/>
-        Target replacement (Old TV Console + Coffee Table + Baby Gear): <strong>${storage.targetNeedCuIn.toLocaleString()} cu in</strong>
+        KALLAX usable: <strong>${storage.totalUsableCuIn.toLocaleString()} cu in</strong> (${storage.closedUsableCuIn.toLocaleString()} closed)<br/>
+        Target replacement: <strong>${storage.targetNeedCuIn.toLocaleString()} cu in</strong>
       </div>
     </div>
 
     <div class="card">
       <div class="metric-row">
-        <span>Estimated KALLAX + Inserts Total</span>
+        <span>Estimated KALLAX + Inserts</span>
         <span class="metric-val">$${storage.totalKallaxEstCost}</span>
       </div>
-      <div class="metric-meta">Unit ~$${storage.unitPrice} + Inserts ~$${storage.insertCost} (verify live NYC IKEA stock in BOM).</div>
+      <div class="metric-meta">Unit ~$${storage.unitPrice} + Inserts ~$${storage.insertCost}</div>
     </div>
   `;
 }
@@ -441,8 +482,7 @@ function wireKallaxEvents(container, state, onStateMutate) {
     btn.addEventListener("click", () => {
       const idx = Number(btn.getAttribute("data-cubby-idx"));
       const cur = state.kallax_config.cubbies[idx] || "open";
-      const next = order[(order.indexOf(cur) + 1) % order.length];
-      state.kallax_config.cubbies[idx] = next;
+      state.kallax_config.cubbies[idx] = order[(order.indexOf(cur) + 1) % order.length];
       onStateMutate();
     });
   });
@@ -453,18 +493,21 @@ function wireKallaxEvents(container, state, onStateMutate) {
       const scenario = getActiveScenario(state);
       const k = scenario.furniture.find((i) => i.id === "kallax");
       if (!k) return;
-      if (sz === 4) {
+      if (sz === 3) {
+        scenario.kallax_variant = "kallax_3x4";
+        k.label = "KALLAX 3×4";
+        k.size_y = 43.875;
+        k.height = 57.875;
+      } else if (sz === 4) {
         scenario.kallax_variant = "kallax_4x4";
         k.label = "KALLAX 4×4";
         k.size_y = 57.875;
         k.height = 57.875;
-        scenario.curtain_front_y = 60;
       } else {
         scenario.kallax_variant = "kallax_5x5";
         k.label = "KALLAX 5×5";
         k.size_y = 71.625;
         k.height = 71.625;
-        scenario.curtain_front_y = 73.5;
       }
       onStateMutate();
     });
@@ -474,94 +517,80 @@ function wireKallaxEvents(container, state, onStateMutate) {
 function buildCurtainTvHTML(state, audit) {
   const cs = audit.curtainSpec;
   const tv = state.tv;
+  const tvWall = tv.wall || "back";
   const tva = audit.tvAudit;
 
   return `
     <div class="section-title">No-Cut Ceiling L-Track Calculator</div>
     <div class="card">
-      <div class="metric-row" style="margin-bottom:6px;">
-        <strong>Leg A (Alongside KALLAX)</strong>
-        <span class="metric-val">${cs.legA}"</span>
-      </div>
-      <div class="metric-row" style="margin-bottom:6px;">
-        <strong>Leg B (Front Nursery Return)</strong>
-        <span class="metric-val">${cs.legB}"</span>
-      </div>
-      <div class="metric-row" style="margin-bottom:6px;">
-        <strong>Curved Centerline Total (r=${cs.cornerRadius}")</strong>
-        <span class="metric-val">${cs.totalRun}"</span>
-      </div>
-      <div class="metric-row" style="margin-bottom:6px;">
-        <strong>Recommended Flat Fabric (${state.curtain.fullness_multiplier}×)</strong>
-        <span class="metric-val">${cs.flatFabricWidth}" (${cs.panelCount} panels)</span>
-      </div>
-      <div class="metric-row">
-        <strong>Exact Curtain Drop (No Pooling)</strong>
-        <span class="metric-val">${cs.dropLength}"</span>
-      </div>
-      <div class="metric-meta" style="margin-top:6px;">
-        Computed from Ceiling (${state.room.ceiling_height}") − Track Drop (${state.curtain.ceiling_clearance_in}") − Floor Gap (${state.curtain.floor_clearance_in}"). Do not order custom cuts until ceiling height & KALLAX are field-confirmed!
-      </div>
+      <div class="metric-row" style="margin-bottom:5px;"><span>Leg A (Long Side)</span><span class="metric-val">${cs.legA}"</span></div>
+      <div class="metric-row" style="margin-bottom:5px;"><span>Leg B (Return to ${cs.side === "left" ? "Left" : "Right"} Wall)</span><span class="metric-val">${cs.legB}"</span></div>
+      <div class="metric-row" style="margin-bottom:5px;"><span>Curved Centerline Total</span><span class="metric-val">${cs.totalRun}"</span></div>
+      <div class="metric-row" style="margin-bottom:5px;"><span>Flat Fabric (${state.curtain.fullness_multiplier}× Fullness)</span><span class="metric-val">${cs.flatFabricWidth}" (${cs.panelCount} panels)</span></div>
+      <div class="metric-row"><span>Exact Drop (Zero Pooling)</span><span class="metric-val">${cs.dropLength}"</span></div>
     </div>
 
     <div class="card">
-      <div style="font-size:11px; font-weight:700; color:var(--ink-muted); margin-bottom:6px;">NURSERY CURTAIN SIDE &amp; POSITION (OR DRAG ↔ / ↕ IN 2D!)</div>
-      <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
-        <button class="btn small ${cs.side === "right" ? "primary" : ""}" data-curtain-side="right">Right Wall Nursery</button>
-        <button class="btn small ${cs.side === "left" ? "primary" : ""}" data-curtain-side="left">Left Window Nursery</button>
+      <div class="micro-label">Nursery Curtain Side &amp; Presets</div>
+      <div class="btn-row" style="margin-bottom:8px;">
+        <button class="btn small ${cs.side === "right" ? "primary" : ""}" data-curtain-side="right">Right Wall</button>
+        <button class="btn small ${cs.side === "left" ? "primary" : ""}" data-curtain-side="left">Left Window</button>
         <button class="btn small" data-curtain-hug>Auto-Hug KALLAX</button>
       </div>
-      <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap;">
-        <button class="btn small ${cs.frontY >= 104 ? "primary" : ""}" data-curtain-preset="110">Extend to y=110"</button>
-        <button class="btn small ${cs.frontY < 80 ? "primary" : ""}" data-curtain-preset="73.5">Short Track (y=73.5")</button>
+      <div class="btn-row" style="margin-bottom:10px;">
+        <button class="btn small ${cs.frontY >= 104 ? "primary" : ""}" data-curtain-preset="110">Extend y=110"</button>
+        <button class="btn small ${cs.frontY < 80 ? "primary" : ""}" data-curtain-preset="73.5">Short y=73.5"</button>
       </div>
       <div class="field-grid">
-        <label>Curtain Openness <small>Animates live in 3D</small></label>
+        <label>Curtain Openness <small>${state.curtain.open_pct}% open</small></label>
         <input type="range" min="0" max="100" value="${state.curtain.open_pct}" data-curtain="open_pct" />
 
-        <label>Vertical Track X (in) <small>Current: ${cs.trackX}" from left window wall</small></label>
+        <label>Vertical Track X <small>${cs.trackX}" from left</small></label>
         <input type="range" min="18" max="128" step="0.5" value="${cs.trackX}" data-curtain="track_x" />
 
-        <label>Front Return Y (in) <small>Current: ${cs.frontY}" from back wall</small></label>
+        <label>Front Return Y <small>${cs.frontY}" from back</small></label>
         <input type="range" min="38" max="120" step="0.5" value="${cs.frontY}" data-curtain="front_y" />
 
-        <label>Breathable Mesh Header <small>0" standard • 18" NYC sprinkler safe</small></label>
+        <label>Sprinkler Mesh Header <small>NFPA 13 clearance</small></label>
         <select data-curtain="mesh_header_in">
-          <option value="0" ${state.curtain.mesh_header_in === 0 ? "selected" : ""}>0" (Full Fabric)</option>
+          <option value="0" ${state.curtain.mesh_header_in === 0 ? "selected" : ""}>0" Standard</option>
           <option value="18" ${state.curtain.mesh_header_in === 18 ? "selected" : ""}>18" Mesh Top</option>
           <option value="24" ${state.curtain.mesh_header_in === 24 ? "selected" : ""}>24" Mesh Top</option>
         </select>
       </div>
     </div>
 
-    <div class="section-title">Articulating TV Mount & Sightline (Drag ↔ TV on 2D Wall!)</div>
+    <div class="section-title">Multi-Wall Articulating TV Mount</div>
     <div class="card ${tva.tvHitsKallax || tva.tvHitsBackWall ? "danger" : tva.swivelCoversSofa ? "good" : "warn"}">
-      <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap;">
-        <button class="btn small" data-tv-preset="flush">Tucked Flush (4" / 0°)</button>
-        <button class="btn small" data-tv-preset="sofa">Swing to Sofa (22" / 48°)</button>
-        <button class="btn small" data-tv-preset="max">Max Swing Out (28" / 68°)</button>
+      <div class="micro-label">Mounting Wall</div>
+      <div class="btn-row" style="margin-bottom:8px;">
+        <button class="btn small ${tvWall === "back" ? "primary" : ""}" data-tv-wall="back">Back Wall</button>
+        <button class="btn small ${tvWall === "right" ? "primary" : ""}" data-tv-wall="right">Right Wall</button>
+        <button class="btn small ${tvWall === "left" ? "primary" : ""}" data-tv-wall="left">Left Wall</button>
+      </div>
+      <div class="btn-row" style="margin-bottom:10px;">
+        <button class="btn small" data-tv-preset="flush">Flush (4" / 0°)</button>
+        <button class="btn small" data-tv-preset="sofa">Sofa Swing (22" / 48°)</button>
+        <button class="btn small" data-tv-preset="max">Max Out (28" / 68°)</button>
       </div>
       <div class="field-grid">
-        <label>Wall Position X <small>Current: ${tv.x_center}" from window wall (or drag in 2D!)</small></label>
+        <label>Position Along Wall <small>${tv.x_center}"</small></label>
         <input type="range" min="25" max="115" step="0.5" value="${tv.x_center}" data-tv="x_center" />
 
-        <label>Arm Extension Out <small>Current: ${tv.arm_extension_in ?? 12}" from back wall (3"–28")</small></label>
-        <input type="range" min="3" max="28" step="0.5" value="${tv.arm_extension_in ?? 12}" data-tv="arm_extension_in" />
+        <label>Arm Pull-Out <small>${tv.arm_extension_in ?? 5}" (3"–28")</small></label>
+        <input type="range" min="3" max="28" step="0.5" value="${tv.arm_extension_in ?? 5}" data-tv="arm_extension_in" />
 
-        <label>Swivel Angle <small>Current: ${tv.swivel_angle_deg}° (+ toward sofa)</small></label>
+        <label>Swivel Angle <small>${tv.swivel_angle_deg}°</small></label>
         <input type="range" min="-65" max="75" step="1" value="${tv.swivel_angle_deg}" data-tv="swivel_angle_deg" />
 
-        <label>Mount Height (Center) <small>Current: ${tv.mount_center_z}" off floor</small></label>
+        <label>Mount Height <small>${tv.mount_center_z}" center</small></label>
         <input type="range" min="38" max="66" step="1" value="${tv.mount_center_z}" data-tv="mount_center_z" />
 
-        <label>TV Screen Width (in) <small>~48" for 55" diagonal</small></label>
+        <label>TV Width (in) <small>~48" for 55" diag</small></label>
         <input type="number" step="1" data-tv="width" value="${tv.width}" />
       </div>
       <div class="metric-meta" style="color:var(--ink);">
-        Sofa center angle: <strong>${tva.sofaViewAngle}°</strong> • Chaise angle: <strong>${tva.chaiseViewAngle}°</strong> • Back-corner wall gap: <strong>${tva.tvBackClear}"</strong><br/>
-        ${tva.tvHitsKallax ? "⚠️ TV edge overlaps KALLAX! Drag TV left along back wall or pull arm out." : ""}
-        ${tva.tvHitsBackWall ? "⚠️ TV corner hits back wall at this swivel! Pull Arm Extension further out (≥20\")." : ""}
-        ${!tva.tvHitsKallax && !tva.tvHitsBackWall ? "✓ Clear of KALLAX & back wall — full articulating swing fits cleanly!" : ""}
+        Back-corner gap: <strong>${tva.tvBackClear}"</strong> · ${tva.tvHitsBackWall ? "Pull arm further out before swiveling." : "Clear of wall & ready for articulating mount."}
       </div>
     </div>
   `;
@@ -573,15 +602,13 @@ function wireCurtainTvEvents(container, state, onStateMutate) {
       const side = btn.getAttribute("data-curtain-side");
       const sc = getActiveScenario(state);
       sc.curtain_side = side;
-      // Place track sensibly on the chosen side if moving sides
       sc.curtain_track_x = side === "left" ? 54 : 93.875;
       onStateMutate();
     });
   });
 
   container.querySelector("[data-curtain-hug]")?.addEventListener("click", () => {
-    const sc = getActiveScenario(state);
-    delete sc.curtain_track_x;
+    delete getActiveScenario(state).curtain_track_x;
     onStateMutate();
   });
 
@@ -611,19 +638,22 @@ function wireCurtainTvEvents(container, state, onStateMutate) {
     });
   });
 
+  container.querySelectorAll("[data-tv-wall]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.tv.wall = btn.getAttribute("data-tv-wall");
+      state.tv.x_center = state.tv.wall === "back" ? 38 : 54;
+      state.tv.arm_extension_in = 5;
+      state.tv.swivel_angle_deg = 0;
+      onStateMutate();
+    });
+  });
+
   container.querySelectorAll("[data-tv-preset]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const p = btn.getAttribute("data-tv-preset");
-      if (p === "flush") {
-        state.tv.arm_extension_in = 4;
-        state.tv.swivel_angle_deg = 0;
-      } else if (p === "sofa") {
-        state.tv.arm_extension_in = 22;
-        state.tv.swivel_angle_deg = 48;
-      } else if (p === "max") {
-        state.tv.arm_extension_in = 28;
-        state.tv.swivel_angle_deg = 68;
-      }
+      if (p === "flush") { state.tv.arm_extension_in = 4; state.tv.swivel_angle_deg = 0; }
+      else if (p === "sofa") { state.tv.arm_extension_in = 22; state.tv.swivel_angle_deg = 48; }
+      else if (p === "max") { state.tv.arm_extension_in = 28; state.tv.swivel_angle_deg = 68; }
       onStateMutate();
     });
   });
@@ -631,8 +661,7 @@ function wireCurtainTvEvents(container, state, onStateMutate) {
   container.querySelectorAll("[data-tv]").forEach((el) => {
     const evt = el.type === "range" ? "input" : "change";
     el.addEventListener(evt, () => {
-      const k = el.getAttribute("data-tv");
-      state.tv[k] = parseFloat(el.value);
+      state.tv[el.getAttribute("data-tv")] = parseFloat(el.value);
       onStateMutate();
     });
   });
@@ -642,11 +671,10 @@ function buildBomHTML(state, storage) {
   const checkedBom = JSON.parse(localStorage.getItem("oliver_bom_checked") || "{}");
   const checkedSteps = JSON.parse(localStorage.getItem("oliver_steps_checked") || "{}");
 
-  // Sync KALLAX dynamic estimates into BOM display
   let totalEst = 0;
   let purchasedEst = 0;
-
   let bomRows = "";
+
   for (const item of BOM_ITEMS) {
     let price = item.est;
     let title = item.name;
@@ -666,8 +694,8 @@ function buildBomHTML(state, storage) {
         <div style="flex:1;">
           <div style="font-weight:600; font-size:12px;">${title}</div>
           <div style="font-size:10.5px; color:var(--ink-muted);">
-            ${item.cat} • ${item.vendor}
-            ${item.url ? `• <a href="${item.url}" target="_blank" style="color:var(--accent);">Link ↗</a>` : ""}
+            ${item.cat} · ${item.vendor}
+            ${item.url ? `· <a href="${item.url}" target="_blank" rel="noopener" style="color:var(--accent);">Vendor ↗</a>` : ""}
           </div>
         </div>
         <div class="bom-price">$${price}</div>
@@ -683,7 +711,7 @@ function buildBomHTML(state, storage) {
       <div class="bom-item">
         <input type="checkbox" data-step-check="${s.id}" ${checkedSteps[s.id] ? "checked" : ""} />
         <div>
-          <div style="font-size:10px; font-weight:700; color:var(--accent); text-transform:uppercase;">${s.phase}</div>
+          <div style="font-size:10px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.04em;">${s.phase}</div>
           <div style="font-size:11.5px; ${checkedSteps[s.id] ? "text-decoration:line-through; opacity:0.6;" : ""}">${s.text}</div>
         </div>
       </div>
@@ -693,18 +721,18 @@ function buildBomHTML(state, storage) {
   return `
     <div class="card good">
       <div class="metric-row">
-        <strong>Target Ready: Feb 2027</strong>
-        <span class="metric-val">Est. $${totalEst.toLocaleString()}</span>
+        <strong>Target Ready · Feb 2027</strong>
+        <span class="metric-val">$${totalEst.toLocaleString()}</span>
       </div>
       <div class="metric-meta" style="color:var(--ink);">
-        Purchased/Checked: $${purchasedEst.toLocaleString()} • Build Progress: ${doneCount}/${BUILDOUT_STEPS.length} steps
+        Purchased: $${purchasedEst.toLocaleString()} · Build Progress: ${doneCount}/${BUILDOUT_STEPS.length} milestones
       </div>
     </div>
 
-    <div class="section-title">Interactive Bill of Materials (See docs/procurement_bom.md)</div>
+    <div class="section-title">Verified Bill of Materials</div>
     <div class="card">${bomRows}</div>
 
-    <div class="section-title">February Countdown Execution Checklist</div>
+    <div class="section-title">February Buildout Timeline</div>
     <div class="card">${stepsRows}</div>
   `;
 }
@@ -733,17 +761,17 @@ function wireBomEvents(container) {
 }
 
 function buildGalleryHTML(rendersList) {
-  let html = `<div class="section-title">Geometry-Locked Photorealistic Mockups</div>`;
+  let html = `<div class="section-title">Photorealistic Concept Lookbook</div>`;
   if (!rendersList || rendersList.length === 0) {
     html += `<div class="card">No renders found in <code>renders/</code> yet.</div>`;
   } else {
     html += `<div class="gallery-grid">`;
     for (const r of rendersList) {
-      const pretty = r.name.replace(/\.[^.]+$/, "").replace(/^\d+_/, "").replace(/_/g, " ");
+      const title = r.title || r.name.replace(/\.[^.]+$/, "").replace(/^\d+_/, "").replace(/_/g, " ");
       html += `
         <div class="gallery-card">
-          <img src="${r.url}" data-lightbox-src="${r.url}" alt="${pretty}" />
-          <div class="gallery-caption"><strong style="text-transform:capitalize;">${pretty}</strong> — Click to enlarge</div>
+          <img src="${r.url}" data-lightbox-src="${r.url}" alt="${title}" />
+          <div class="gallery-caption"><strong>${title}</strong><br/><span>${r.caption || "Click to enlarge"}</span></div>
         </div>
       `;
     }
@@ -751,15 +779,15 @@ function buildGalleryHTML(rendersList) {
   }
 
   html += `
-    <div class="section-title">Reference Photos & Prior Visuals (Local Only)</div>
+    <div class="section-title">Apartment Reference Photos (Local Only)</div>
     <div class="gallery-grid">
       <div class="gallery-card">
         <img src="../references/actual_room_after_tree.jpeg" onerror="this.closest('.gallery-card').style.display='none'" data-lightbox-src="../references/actual_room_after_tree.jpeg" alt="Actual Room" />
-        <div class="gallery-caption"><strong>Actual Room (After Tree Removal)</strong> — Shows black HEMNES, white Babyletto, ceiling sprinklers & fridge entry.</div>
+        <div class="gallery-caption"><strong>Actual Room</strong> — Black HEMNES, white Babyletto, ceiling sprinklers &amp; fridge entry.</div>
       </div>
       <div class="gallery-card">
         <img src="../references/approved_visual_latest.png" onerror="this.closest('.gallery-card').style.display='none'" data-lightbox-src="../references/approved_visual_latest.png" alt="Approved North Star" />
-        <div class="gallery-caption"><strong>Earlier Approved Aesthetic North Star</strong> — Aesthetic inspiration (not scale-certified; unsafe crib props removed in new renders).</div>
+        <div class="gallery-caption"><strong>Earlier Aesthetic North Star</strong> — Style inspiration (unsafe crib props removed in new renders).</div>
       </div>
     </div>
   `;
