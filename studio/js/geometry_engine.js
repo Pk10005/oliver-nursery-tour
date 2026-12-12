@@ -274,17 +274,22 @@ export function auditLayout(state) {
     coffeeTotalSide = round2(sofaToShelf - coffee.size_x);
   }
 
-  // TV viewing angle check from regular sofa center & chaise center
+  // TV viewing angle check from regular sofa center & chaise center (accounts for live arm pull-out & swivel!)
   const tv = state.tv;
   const tvX = tv.x_center;
-  const tvY = 0;
+  const tvY = Math.max(3, tv.arm_extension_in || 10);
+  const swivelRad = ((tv.swivel_angle_deg || 0) * Math.PI) / 180;
+  const halfTvProjX = (tv.width / 2) * Math.cos(swivelRad);
+  const halfTvProjY = (tv.width / 2) * Math.abs(Math.sin(swivelRad));
+  const tvBackClear = round1(tvY - halfTvProjY);
   const sofaEyeX = sofa ? sofa.x + 22 : 22;
   const sofaEyeY = sofa ? sofa.y + sofa.size_y / 2 : 35;
   const chaiseEyeX = chaise ? chaise.x + 38 : 38;
   const chaiseEyeY = chaise ? chaise.y + chaise.size_y / 2 : 88;
   const sofaViewAngle = round1((Math.atan2(Math.abs(sofaEyeX - tvX), Math.max(1, sofaEyeY - tvY)) * 180) / Math.PI);
   const chaiseViewAngle = round1((Math.atan2(Math.abs(chaiseEyeX - tvX), Math.max(1, chaiseEyeY - tvY)) * 180) / Math.PI);
-  const tvHitsKallax = kallax && (tvX + tv.width / 2 > kallax.x - 2);
+  const tvHitsKallax = kallax && (tvX + halfTvProjX > kallax.x - 1.5);
+  const tvHitsBackWall = tvBackClear < 0.5;
 
   // Curtain & Safe Sleep Check
   const curtainSpec = computeCurtainSpec(state);
@@ -428,7 +433,9 @@ export function auditLayout(state) {
       sofaViewAngle,
       chaiseViewAngle,
       tvHitsKallax,
-      swivelCoversSofa: tv.swivel_angle_deg >= Math.min(25, sofaViewAngle - 10)
+      tvHitsBackWall,
+      tvBackClear,
+      swivelCoversSofa: Math.abs(tv.swivel_angle_deg) >= Math.min(25, sofaViewAngle - 10)
     },
     curtainSpec,
     cribReachIssues

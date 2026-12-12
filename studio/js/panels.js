@@ -492,21 +492,34 @@ function buildCurtainTvHTML(state, audit) {
       </div>
     </div>
 
-    <div class="section-title">Articulating TV Mount & Sightline</div>
-    <div class="card ${tva.tvHitsKallax ? "danger" : tva.swivelCoversSofa ? "good" : "warn"}">
+    <div class="section-title">Articulating TV Mount & Sightline (Drag ↔ TV on 2D Wall!)</div>
+    <div class="card ${tva.tvHitsKallax || tva.tvHitsBackWall ? "danger" : tva.swivelCoversSofa ? "good" : "warn"}">
+      <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap;">
+        <button class="btn small" data-tv-preset="flush">Tucked Flush (4" / 0°)</button>
+        <button class="btn small" data-tv-preset="sofa">Swing to Sofa (22" / 48°)</button>
+        <button class="btn small" data-tv-preset="max">Max Swing Out (28" / 68°)</button>
+      </div>
       <div class="field-grid">
-        <label>TV Width (in) <small>~48" for 55" diagonal</small></label>
+        <label>Wall Position X <small>Current: ${tv.x_center}" from window wall (or drag in 2D!)</small></label>
+        <input type="range" min="25" max="115" step="0.5" value="${tv.x_center}" data-tv="x_center" />
+
+        <label>Arm Extension Out <small>Current: ${tv.arm_extension_in ?? 12}" from back wall (3"–28")</small></label>
+        <input type="range" min="3" max="28" step="0.5" value="${tv.arm_extension_in ?? 12}" data-tv="arm_extension_in" />
+
+        <label>Swivel Angle <small>Current: ${tv.swivel_angle_deg}° (+ toward sofa)</small></label>
+        <input type="range" min="-65" max="75" step="1" value="${tv.swivel_angle_deg}" data-tv="swivel_angle_deg" />
+
+        <label>Mount Height (Center) <small>Current: ${tv.mount_center_z}" off floor</small></label>
+        <input type="range" min="38" max="66" step="1" value="${tv.mount_center_z}" data-tv="mount_center_z" />
+
+        <label>TV Screen Width (in) <small>~48" for 55" diagonal</small></label>
         <input type="number" step="1" data-tv="width" value="${tv.width}" />
-
-        <label>TV Center X (in) <small>From left window wall</small></label>
-        <input type="number" step="1" data-tv="x_center" value="${tv.x_center}" />
-
-        <label>Swivel Angle Toward Sofa <small>Current: ${tv.swivel_angle_deg}°</small></label>
-        <input type="range" min="0" max="55" value="${tv.swivel_angle_deg}" data-tv="swivel_angle_deg" />
       </div>
       <div class="metric-meta" style="color:var(--ink);">
-        Sofa center angle: <strong>${tva.sofaViewAngle}°</strong> • Chaise angle: <strong>${tva.chaiseViewAngle}°</strong><br/>
-        ${tva.tvHitsKallax ? "⚠️ TV overlaps KALLAX end! Shift TV left or check size." : "✓ Clear of KALLAX. Articulating long-arm bracket recommended so screen swivels 25°–35° toward window sofa."}
+        Sofa center angle: <strong>${tva.sofaViewAngle}°</strong> • Chaise angle: <strong>${tva.chaiseViewAngle}°</strong> • Back-corner wall gap: <strong>${tva.tvBackClear}"</strong><br/>
+        ${tva.tvHitsKallax ? "⚠️ TV edge overlaps KALLAX! Drag TV left along back wall or pull arm out." : ""}
+        ${tva.tvHitsBackWall ? "⚠️ TV corner hits back wall at this swivel! Pull Arm Extension further out (≥20\")." : ""}
+        ${!tva.tvHitsKallax && !tva.tvHitsBackWall ? "✓ Clear of KALLAX & back wall — full articulating swing fits cleanly!" : ""}
       </div>
     </div>
   `;
@@ -532,6 +545,23 @@ function wireCurtainTvEvents(container, state, onStateMutate) {
         state.curtain.front_return_y = val;
       } else {
         state.curtain[k] = val;
+      }
+      onStateMutate();
+    });
+  });
+
+  container.querySelectorAll("[data-tv-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const p = btn.getAttribute("data-tv-preset");
+      if (p === "flush") {
+        state.tv.arm_extension_in = 4;
+        state.tv.swivel_angle_deg = 0;
+      } else if (p === "sofa") {
+        state.tv.arm_extension_in = 22;
+        state.tv.swivel_angle_deg = 48;
+      } else if (p === "max") {
+        state.tv.arm_extension_in = 28;
+        state.tv.swivel_angle_deg = 68;
       }
       onStateMutate();
     });

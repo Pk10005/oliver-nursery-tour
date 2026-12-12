@@ -521,6 +521,23 @@ function wire3DOverlay() {
     updateAll();
   });
 
+  const tvSwingBtn = document.getElementById("btn-tv-swing-3d");
+  tvSwingBtn?.addEventListener("click", () => {
+    const isOut = (state.tv.arm_extension_in || 0) >= 20;
+    if (isOut) {
+      state.tv.arm_extension_in = 5;
+      state.tv.swivel_angle_deg = 0;
+      tvSwingBtn.classList.remove("active");
+      showToast('TV tucked flush to wall (5" / 0°)');
+    } else {
+      state.tv.arm_extension_in = 24;
+      state.tv.swivel_angle_deg = 52;
+      tvSwingBtn.classList.add("active");
+      showToast('TV swung out toward sofa (24" arm / 52° swivel)');
+    }
+    updateAll();
+  });
+
   const xrayBtn = document.getElementById("btn-xray-3d");
   xrayBtn.addEventListener("click", () => {
     const next = !xrayBtn.classList.contains("active");

@@ -1237,17 +1237,51 @@ export class Viewer3D {
       roughness: 0.14,
       clearcoat: 0.6
     });
-    const armMat = new THREE.MeshStandardMaterial({ color: 0x262626, roughness: 0.35, metalness: 0.72 });
+    const armMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2c, roughness: 0.35, metalness: 0.75 });
+    const jointMat = new THREE.MeshStandardMaterial({ color: 0x45474a, roughness: 0.28, metalness: 0.85 });
 
-    this._addRoundedBox(this.sceneGroup, tv.x_center, tv.mount_center_z, 0.8, 12, 8, 1.4, 0.2, armMat);
+    const ext = Math.max(3, Math.min(30, tv.arm_extension_in ?? 12));
+    const swivelRad = -((tv.swivel_angle_deg || 0) * Math.PI) / 180;
+    const yH = tv.mount_center_z || 52;
+
+    // Wall mounting plate anchored cleanly on back wall (z=0.7)
+    this._addRoundedBox(this.sceneGroup, tv.x_center, yH, 0.7, 14, 9, 1.4, 0.25, armMat, true);
+
+    // Dual-stage folding scissor articulating arm from wall (z=1.4) to TV back (z=ext)
+    const midZ = 1.4 + (ext - 1.4) * 0.5;
+    const bendX = Math.max(2.5, (28 - ext) * 0.38); // arms fold outward when tucked close, straighten as pulled out!
+    const buildArmSeg = (x1, z1, x2, z2, yOff) => {
+      const dx = x2 - x1;
+      const dz = z2 - z1;
+      const len = Math.hypot(dx, dz);
+      const seg = new THREE.Mesh(new RoundedBoxGeometry(1.4, 1.5, len, 2, 0.2), armMat);
+      seg.position.set((x1 + x2) / 2, yH + yOff, (z1 + z2) / 2);
+      seg.rotation.y = Math.atan2(dx, dz);
+      seg.castShadow = true;
+      this.sceneGroup.add(seg);
+    };
+    for (const yOff of [-2.4, 2.4]) {
+      buildArmSeg(tv.x_center - 3.2, 1.4, tv.x_center - bendX, midZ, yOff);
+      buildArmSeg(tv.x_center - bendX, midZ, tv.x_center - 1.6, ext - 1.2, yOff);
+      buildArmSeg(tv.x_center + 3.2, 1.4, tv.x_center + bendX, midZ, yOff);
+      buildArmSeg(tv.x_center + bendX, midZ, tv.x_center + 1.6, ext - 1.2, yOff);
+    }
+    // Pivot elbow pins
+    for (const ex of [tv.x_center - bendX, tv.x_center + bendX]) {
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 6.8, 14), jointMat);
+      pin.position.set(ex, yH, midZ);
+      this.sceneGroup.add(pin);
+    }
+
+    // Swiveling TV head & VESA bracket at exact arm_extension_in!
     const pivot = new THREE.Group();
-    pivot.position.set(tv.x_center, tv.mount_center_z, 6.8);
-    pivot.rotation.y = -((tv.swivel_angle_deg || 25) * Math.PI) / 180;
+    pivot.position.set(tv.x_center, yH, ext);
+    pivot.rotation.y = swivelRad;
 
-    this._addBox(pivot, 0, 0, -2.6, 2.2, 2.2, 5.8, armMat);
-    this._addRoundedBox(pivot, 0, 0, 0, tv.width, tv.height, 1.4, 0.35, bezelMat, true);
+    this._addRoundedBox(pivot, 0, 0, -1.1, 10, 9, 1.0, 0.2, jointMat);
+    this._addRoundedBox(pivot, 0, 0, 0, tv.width, tv.height, 1.5, 0.35, bezelMat, true);
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(tv.width - 1.8, tv.height - 1.8), screenMat);
-    screen.position.set(0, 0, 0.74);
+    screen.position.set(0, 0, 0.78);
     pivot.add(screen);
 
     this.sceneGroup.add(pivot);

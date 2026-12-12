@@ -90,7 +90,21 @@ export class Planner2D {
   }
 
   _onPointerDown(e) {
-    // 1. Check draggable curtain front-return handle first!
+    // 1. Check draggable TV mount handle along back wall!
+    const tvHandle = e.target.closest("[data-tv-handle]");
+    if (tvHandle && this._state) {
+      const pt = this._clientToRoom(e.clientX, e.clientY);
+      this.dragState = {
+        type: "tv_x",
+        startPt: pt,
+        origX: this._state.tv.x_center
+      };
+      try { tvHandle.setPointerCapture?.(e.pointerId); } catch {}
+      e.preventDefault();
+      return;
+    }
+
+    // 2. Check draggable curtain front-return handle!
     const curtainHandle = e.target.closest("[data-curtain-handle]");
     if (curtainHandle && this._state) {
       const pt = this._clientToRoom(e.clientX, e.clientY);
@@ -139,6 +153,17 @@ export class Planner2D {
     if (!this.dragState || !this._state) return;
     const pt = this._clientToRoom(e.clientX, e.clientY);
     const room = this._state.room;
+
+    if (this.dragState.type === "tv_x") {
+      const rawDx = pt.x - this.dragState.startPt.x;
+      const halfW = (this._state.tv.width || 48) / 2;
+      const nextX = Math.max(halfW + 1, Math.min(room.back_wall_width - halfW - 1, Math.round((this.dragState.origX + rawDx) / 0.5) * 0.5));
+      if (this._state.tv.x_center !== nextX) {
+        this._state.tv.x_center = nextX;
+        this.onChange();
+      }
+      return;
+    }
 
     if (this.dragState.type === "curtain_y") {
       const rawDy = pt.y - this.dragState.startPt.y;
@@ -284,12 +309,12 @@ export class Planner2D {
       }));
     }
 
-    // 4. TV Viewing Cone layer
+    // 4. TV Viewing Cone layer (originates from live extended articulating arm pivot!)
     if (this.layers.tvCone) {
       const tv = state.tv;
-      const rad = ((tv.swivel_angle_deg || 25) * Math.PI) / 180;
+      const rad = ((tv.swivel_angle_deg || 0) * Math.PI) / 180;
       const cx = tv.x_center;
-      const cy = 2;
+      const cy = Math.max(3, tv.arm_extension_in || 10);
       const len = 85;
       const angLeft = Math.PI / 2 + rad + 0.28;
       const angRight = Math.PI / 2 + rad - 0.28;
@@ -370,19 +395,43 @@ export class Planner2D {
       }));
     }
 
-    // Wall-mounted TV on back wall
+    // Draggable Wall-Mounted Articulating TV on back wall (shows live arm pull-out & swivel!)
     const tv = state.tv;
-    const tvLeft = tv.x_center - tv.width / 2;
-    this.svg.appendChild(rect(tvLeft, 0.5, tv.width, 2.5, {
-      fill: "#1a1a1a",
+    const armExt = Math.max(3, tv.arm_extension_in || 10);
+    const swivelDeg = tv.swivel_angle_deg || 0;
+    const tvG = el("g", { "data-tv-handle": "x_center", style: "cursor: ew-resize;" });
+    // Wall mount plate on back wall
+    tvG.appendChild(rect(tv.x_center - 6, 0.2, 12, 1.8, { fill: "#525252", rx: 0.4 }));
+    // Articulating arm line from wall plate to TV pivot
+    tvG.appendChild(el("line", {
+      x1: tv.x_center, y1: 1.5,
+      x2: tv.x_center, y2: armExt,
+      stroke: "#3a3a3a",
+      "stroke-width": 1.6
+    }));
+    // Swiveled TV screen bar centered at (tv.x_center, armExt)
+    const screenG = el("g", { transform: `translate(${tv.x_center}, ${armExt}) rotate(${swivelDeg})` });
+    screenG.appendChild(rect(-tv.width / 2, -1.3, tv.width, 2.6, {
+      fill: "#181818",
+      stroke: "#3a6ea5",
+      "stroke-width": 0.7,
       rx: 0.7
     }));
-    this.svg.appendChild(txt(tv.x_center, 6.4, `TV (${tv.width}" • ${tv.swivel_angle_deg}° swivel)`, {
-      fill: "#262524",
-      "font-size": 2.9,
+    tvG.appendChild(screenG);
+    // Draggable badge pill
+    tvG.appendChild(rect(tv.x_center - 19, armExt + 3.2, 38, 5.4, {
+      fill: "#1f2937",
+      stroke: "#ffffff",
+      "stroke-width": 0.5,
+      rx: 2.5
+    }));
+    tvG.appendChild(txt(tv.x_center, armExt + 6.9, `↔ TV ${tv.width}" • ${armExt}" out • ${swivelDeg}°`, {
+      fill: "#ffffff",
+      "font-size": 2.35,
       "font-weight": 700,
       "text-anchor": "middle"
     }));
+    this.svg.appendChild(tvG);
 
     // 6. Drawer Pullout Zones
     if (this.layers.drawers) {
