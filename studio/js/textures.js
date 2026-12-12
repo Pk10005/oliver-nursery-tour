@@ -38,10 +38,10 @@ export const FINISH_PALETTES = {
     birch: { name: "Warm Birch", hex: "#d8be9a", inner: "#cbb08a", swatch: "#d8be9a" }
   },
   tvMode: {
-    frame_art: { name: "Frame Gallery Art" },
+    off: { name: "Black Screen (Default)" },
     mountain: { name: "Sunset Mountain" },
     cinema: { name: "Cozy Cinema" },
-    off: { name: "Screen Off (Matte)" }
+    frame_art: { name: "Frame Gallery Art" }
   }
 };
 
@@ -675,14 +675,20 @@ function makeCinemaTVTexture() {
 
 function makeOffTVTexture() {
   const c = document.createElement("canvas");
-  c.width = 128; c.height = 72;
+  c.width = 256; c.height = 144;
   const ctx = c.getContext("2d");
-  const g = ctx.createLinearGradient(0, 0, 128, 72);
-  g.addColorStop(0, "#17181b");
-  g.addColorStop(0.5, "#232529");
-  g.addColorStop(1, "#131416");
+  const g = ctx.createLinearGradient(0, 0, 256, 144);
+  g.addColorStop(0, "#0b0c0e");
+  g.addColorStop(0.45, "#15171b");
+  g.addColorStop(0.55, "#101216");
+  g.addColorStop(1, "#08090b");
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 72);
+  ctx.fillRect(0, 0, 256, 144);
+  // Subtle diagonal dark OLED glass sheen
+  ctx.fillStyle = "rgba(255,255,255,0.025)";
+  ctx.beginPath();
+  ctx.moveTo(0, 0); ctx.lineTo(140, 0); ctx.lineTo(65, 144); ctx.lineTo(0, 144);
+  ctx.fill();
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;

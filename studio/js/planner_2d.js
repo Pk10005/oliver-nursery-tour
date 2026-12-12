@@ -152,10 +152,29 @@ export class Planner2D {
       return;
     }
 
-    // 2. Draggable multi-wall TV handle
+    // 2. Draggable multi-wall TV swivel knob (spin TV left/right directly on 2D plan!)
+    const tvSwivel = e.target.closest("[data-tv-swivel]");
+    if (tvSwivel && this._state) {
+      const pt = this._clientToRoom(e.clientX, e.clientY);
+      this.selectedId = "__tv__";
+      this.onSelect("__tv__");
+      this.dragState = {
+        type: "tv_swivel_2d",
+        startPt: pt,
+        origSwivel: this._state.tv.swivel_angle_deg || 0,
+        wall: this._state.tv.wall || "back"
+      };
+      try { this.svg.setPointerCapture?.(e.pointerId); } catch {}
+      e.preventDefault();
+      return;
+    }
+
+    // 2b. Draggable multi-wall TV handle (slide along wall & pull out/in)
     const tvHandle = e.target.closest("[data-tv-handle]");
     if (tvHandle && this._state) {
       const pt = this._clientToRoom(e.clientX, e.clientY);
+      this.selectedId = "__tv__";
+      this.onSelect("__tv__");
       this.dragState = {
         type: "tv_2d",
         startPt: pt,
@@ -204,6 +223,18 @@ export class Planner2D {
     const pt = this._clientToRoom(e.clientX, e.clientY);
     const room = this._state.room;
 
+    if (this.dragState.type === "tv_swivel_2d") {
+      const rawDx = pt.x - this.dragState.startPt.x;
+      const rawDy = pt.y - this.dragState.startPt.y;
+      const delta = this.dragState.wall === "back" ? -rawDx * 2.2 : rawDy * 2.2;
+      const nextSwivel = Math.max(-65, Math.min(75, Math.round(this.dragState.origSwivel + delta)));
+      if (this._state.tv.swivel_angle_deg !== nextSwivel) {
+        this._state.tv.swivel_angle_deg = nextSwivel;
+        this.onChange({ skipInspector: true });
+      }
+      return;
+    }
+
     if (this.dragState.type === "tv_2d") {
       const rawDx = pt.x - this.dragState.startPt.x;
       const rawDy = pt.y - this.dragState.startPt.y;
@@ -226,7 +257,7 @@ export class Planner2D {
         this._state.tv.arm_extension_in = nextExt;
         const sc = getActiveScenario(this._state);
         if (sc) sc.tv_x_center = nextPos;
-        this.onChange();
+        this.onChange({ skipInspector: true });
       }
       return;
     }
@@ -617,22 +648,37 @@ export class Planner2D {
       this.svg.appendChild(g);
     }
 
-    // 8. Draggable Multi-Wall Articulating TV
+    // 8. Draggable Multi-Wall Articulating TV (click/drag body to move & pull out, drag ↻ knob to swivel!)
+    const isTvSel = this.selectedId === "__tv__";
     const tvG = el("g", { "data-tv-handle": "tv_2d", style: "cursor: move;" });
     let wallX = tv.x_center, wallY = 1.0, screenRot = swivelDeg;
     if (tvWall === "right") { wallX = room.back_wall_width - 1.0; wallY = tv.x_center; screenRot = 90 + swivelDeg; }
     else if (tvWall === "left") { wallX = 1.0; wallY = tv.x_center; screenRot = -90 + swivelDeg; }
 
-    tvG.appendChild(el("line", { x1: wallX, y1: wallY, x2: tvPivotX, y2: tvPivotY, stroke: "#3a3a3a", "stroke-width": 1.5 }));
+    tvG.appendChild(el("line", { x1: wallX, y1: wallY, x2: tvPivotX, y2: tvPivotY, stroke: "#3a3a3a", "stroke-width": 1.8 }));
     const screenG = el("g", { transform: `translate(${tvPivotX}, ${tvPivotY}) rotate(${screenRot})` });
-    screenG.appendChild(rect(-tv.width / 2, -1.25, tv.width, 2.5, { fill: "#181818", stroke: "#3a6ea5", "stroke-width": 0.65, rx: 0.7 }));
+    // Wide invisible grab target around TV screen so it's effortless to grab & slide
+    screenG.appendChild(rect(-tv.width / 2 - 2, -6, tv.width + 4, 12, { fill: "transparent" }));
+    screenG.appendChild(rect(-tv.width / 2, -1.5, tv.width, 3.0, { fill: "#111214", stroke: isTvSel ? "#c47d3b" : "#3a6ea5", "stroke-width": isTvSel ? 1.2 : 0.75, rx: 0.7 }));
     tvG.appendChild(screenG);
 
-    const pillY = tvWall === "back" ? tvPivotY + 3.6 : tvPivotY;
-    const pillX = tvWall === "right" ? tvPivotX - 18 : tvWall === "left" ? tvPivotX + 18 : tvPivotX;
-    tvG.appendChild(rect(pillX - 17, pillY - 2.6, 34, 5.2, { fill: "#181614", stroke: "#ffffff", "stroke-width": 0.55, rx: 2.6 }));
-    tvG.appendChild(txt(pillX, pillY + 0.95, `TV ${armExt}" · ${swivelDeg}°`, { fill: "#ffffff", "font-size": 2.35, "font-weight": 700, "text-anchor": "middle" }));
+    const tiltDeg = tv.tilt_angle_deg || 0;
+    const pillY = tvWall === "back" ? tvPivotY + 4.4 : tvPivotY;
+    const pillX = tvWall === "right" ? tvPivotX - 20 : tvWall === "left" ? tvPivotX + 20 : tvPivotX;
+    const tvLabel = tiltDeg !== 0 ? `TV ${armExt}" · ${swivelDeg}° · ${tiltDeg}°` : `TV ${armExt}" · ${swivelDeg}°`;
+    const tvPillW = Math.max(36, tvLabel.length * 1.9 + 6);
+    tvG.appendChild(rect(pillX - tvPillW / 2, pillY - 3.0, tvPillW, 6.0, { fill: isTvSel ? "#7a5131" : "#111214", stroke: "#ffffff", "stroke-width": 0.75, rx: 3.0 }));
+    tvG.appendChild(txt(pillX, pillY + 1.0, tvLabel, { fill: "#ffffff", "font-size": 2.35, "font-weight": 700, "text-anchor": "middle" }));
     this.svg.appendChild(tvG);
+
+    // Dedicated on-canvas Swivel Knob (↻) beside TV pill so Paul can aim/swivel directly in 2D!
+    const knobX = pillX + tvPillW / 2 + 4.2;
+    const knobY = pillY;
+    const swG = el("g", { "data-tv-swivel": "1", style: "cursor: ew-resize;" });
+    swG.appendChild(el("circle", { cx: knobX, cy: knobY, r: 4.5, fill: "transparent" }));
+    swG.appendChild(el("circle", { cx: knobX, cy: knobY, r: 3.0, fill: "#2c5f9e", stroke: "#ffffff", "stroke-width": 0.75 }));
+    swG.appendChild(txt(knobX, knobY + 0.95, "↻", { fill: "#ffffff", "font-size": 2.7, "font-weight": 700, "text-anchor": "middle" }));
+    this.svg.appendChild(swG);
 
     // 9. Concealed Ceiling Sprinklers (pointer-events: none so they never block drags)
     if (this.layers.sprinklers) {

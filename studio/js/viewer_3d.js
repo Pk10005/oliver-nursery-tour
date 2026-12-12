@@ -586,7 +586,7 @@ export class Viewer3D {
     if (f.lamp_table && f.lamp_table.visible) {
       this.lampLight.position.set(
         f.lamp_table.x + f.lamp_table.size_x / 2,
-        f.lamp_table.height + 16,
+        f.lamp_table.height + 22,
         f.lamp_table.y + f.lamp_table.size_y / 2
       );
     }
@@ -787,23 +787,30 @@ export class Viewer3D {
     const revealMat = new THREE.MeshStandardMaterial({ color: 0xddd6cb, roughness: 0.9 });
     this._addBox(this.ceilingGroup, W / 2, H - 0.35, 0.2, W, 0.7, 0.4, revealMat);
 
-    // Framed editorial gallery art on living-room back wall (smart anti-overlap beside TV!)
+    // Framed editorial gallery art on living-room back wall (STRICTLY on living side — never overlaps nursery art!)
     const frameOak = new THREE.MeshStandardMaterial({ color: 0xb99165, roughness: 0.44 });
     const artGlass = new THREE.MeshPhysicalMaterial({ map: this.tex.wallArt, roughness: 0.24, clearcoat: 0.45 });
     const tvCenter = tv?.x_center ?? 43;
     const tvHalf = (tv?.width ?? 48) / 2;
-    const livingArtX = tvCenter - tvHalf >= 22 ? 10.5 : (tvCenter + tvHalf <= W - 22 ? W - 10.5 : null);
+    const cribOnLeft = f.crib && f.crib.visible && (f.crib.x + f.crib.size_x / 2) < W * 0.5;
+    let livingArtX = null;
+    if (!cribOnLeft && tvCenter - tvHalf >= 20) {
+      livingArtX = Math.max(9.5, (tvCenter - tvHalf) * 0.5);
+    } else if (cribOnLeft && tvCenter + tvHalf <= W - 20) {
+      livingArtX = Math.min(W - 9.5, tvCenter + tvHalf + (W - (tvCenter + tvHalf)) * 0.5);
+    }
     const kallaxHitsLivingArt = f.kallax && livingArtX !== null && Math.abs(livingArtX - (f.kallax.x + f.kallax.size_x / 2)) < 16;
-    if (livingArtX !== null && !kallaxHitsLivingArt) {
+    const cribArtX = f.crib && f.crib.visible ? Math.max(12, Math.min(W - 12, f.crib.x + f.crib.size_x / 2)) : null;
+    const artOverlapsCribArt = livingArtX !== null && cribArtX !== null && Math.abs(livingArtX - cribArtX) < 22;
+    if (livingArtX !== null && !kallaxHitsLivingArt && !artOverlapsCribArt) {
       this._addRoundedBox(this.sceneGroup, livingArtX, 55, 0.48, 16.5, 22, 0.95, 0.18, frameOak, true);
       const artMesh = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 20), artGlass);
       artMesh.position.set(livingArtX, 55, 0.98);
       this.sceneGroup.add(artMesh);
     }
 
-    // Framed Scandinavian Storybook Nursery Art centered gently above Oliver's crib!
-    if (f.crib && f.crib.visible) {
-      const cribArtX = Math.max(12, Math.min(W - 12, f.crib.x + f.crib.size_x / 2));
+    // Framed Scandinavian Storybook Nursery Art centered cleanly above Oliver's crib (single piece, never stacked!)
+    if (cribArtX !== null) {
       const tvConflict = tv && (tv.wall || "back") === "back" && Math.abs(cribArtX - tvCenter) < tvHalf + 11;
       if (!tvConflict) {
         const nurseryGlass = new THREE.MeshPhysicalMaterial({ map: this.tex.nurseryArt, roughness: 0.26, clearcoat: 0.4 });
@@ -1154,61 +1161,6 @@ export class Viewer3D {
       }
     }
 
-    // Lush Sculpted Trailing Pothos Plant in Matte Ceramic Planter on Front Top Corner of KALLAX!
-    const potZ = oz + localD - 5.2;
-    const potY = item.height;
-    const potMat = new THREE.MeshStandardMaterial({ color: 0xe9e1d5, roughness: 0.55 });
-    const soilMat = new THREE.MeshStandardMaterial({ color: 0x3b2d22, roughness: 0.95 });
-    const leafDark = new THREE.MeshStandardMaterial({ color: 0x456b35, roughness: 0.52, side: THREE.DoubleSide });
-    const leafBright = new THREE.MeshStandardMaterial({ color: 0x5d8744, roughness: 0.48, side: THREE.DoubleSide });
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 2.7, 5.4, 22), potMat);
-    pot.position.set(-0.5, potY + 2.7, potZ);
-    pot.castShadow = true;
-    inner.add(pot);
-    const soil = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.1, 0.4, 18), soilMat);
-    soil.position.set(-0.5, potY + 5.2, potZ);
-    inner.add(soil);
-
-    const leafGeo = new THREE.SphereGeometry(1.55, 8, 6);
-    leafGeo.scale(1.2, 0.22, 0.85);
-    // Crown foliage cluster
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2 + (i % 3) * 0.25;
-      const rad = 1.2 + (i % 4) * 1.15;
-      const lf = new THREE.Mesh(leafGeo, i % 2 === 0 ? leafDark : leafBright);
-      lf.position.set(-0.5 + Math.cos(a) * rad, potY + 5.6 + (i % 3) * 1.0, potZ + Math.sin(a) * rad);
-      lf.rotation.set((i % 5) * 0.22 - 0.4, a, (i % 3) * 0.3 - 0.3);
-      lf.castShadow = true;
-      inner.add(lf);
-    }
-    // 3 cascading trailing pothos vines with organic curved botanical stems & lush clustered leaves!
-    const stemMat = new THREE.MeshStandardMaterial({ color: 0x385729, roughness: 0.65 });
-    const vines = [
-      { xOff: -3.0, zOff: 5.0, len: 21, count: 14 },
-      { xOff: 0.3, zOff: 5.6, len: 27, count: 18 },
-      { xOff: 2.9, zOff: 4.9, len: 16, count: 11 }
-    ];
-    for (const v of vines) {
-      const stemPts = [new THREE.Vector3(-0.5 + v.xOff * 0.4, potY + 5.2, potZ + 1.8)];
-      for (let k = 0; k < v.count; k++) {
-        const u = k / (v.count - 1);
-        const ly = potY + 5.1 - u * v.len;
-        const swayX = Math.sin(u * 4.8 + v.xOff) * 1.15;
-        const lz = potZ + v.zOff + Math.sin(u * 2.6) * 0.65;
-        const lx = -0.5 + v.xOff + swayX;
-        stemPts.push(new THREE.Vector3(lx, ly, lz));
-        const lf = new THREE.Mesh(leafGeo, k % 2 === 0 ? leafBright : leafDark);
-        lf.position.set(lx + (k % 2 === 0 ? 0.65 : -0.65), ly, lz + 0.35);
-        lf.rotation.set(0.68 + (k % 3) * 0.16, u * 2.2 + v.xOff, (k % 2 === 0 ? 0.45 : -0.45));
-        lf.scale.setScalar(1.12 - u * 0.28);
-        lf.castShadow = true;
-        inner.add(lf);
-      }
-      const vineCurve = new THREE.CatmullRomCurve3(stemPts);
-      const vineTube = new THREE.Mesh(new THREE.TubeGeometry(vineCurve, 28, 0.17, 6, false), stemMat);
-      inner.add(vineTube);
-    }
-
     g.add(inner);
     this.sceneGroup.add(g);
   }
@@ -1412,83 +1364,92 @@ export class Viewer3D {
   }
 
   _buildLampTable(item) {
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0xb78b5d, roughness: 0.44 });
-    const flutedMat = new THREE.MeshStandardMaterial({ color: 0xa67c50, roughness: 0.52 });
-    const ceramicMat = new THREE.MeshPhysicalMaterial({ color: 0xebe3d6, roughness: 0.30, clearcoat: 0.3 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xc9a55e, roughness: 0.22, metalness: 0.88 });
+    // Paul's actual rectangular mirrored side table (antique champagne-pewter trim + reflective mirror panels)
+    // topped with his tall sculpted brushed-gold pedestal lamp & large off-white linen drum shade!
+    const trimMat = new THREE.MeshPhysicalMaterial({ color: 0x8e8070, roughness: 0.34, metalness: 0.58, clearcoat: 0.25 });
+    const mirrorMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd4d9dd,
+      roughness: 0.06,
+      metalness: 0.92,
+      clearcoat: 0.95,
+      clearcoatRoughness: 0.05
+    });
+    const goldMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd8b458,
+      roughness: 0.26,
+      metalness: 0.86,
+      clearcoat: 0.2
+    });
     const isEve = this.lightingMode === "evening";
     const shadeMat = new THREE.MeshStandardMaterial({
-      color: 0xfdf5e4,
-      emissive: 0xffc878,
-      emissiveIntensity: isEve ? 1.45 : this.lightingMode === "golden" ? 0.65 : 0.22,
-      roughness: 0.9,
+      color: 0xf9f3e6,
+      emissive: 0xffcf82,
+      emissiveIntensity: isEve ? 1.50 : this.lightingMode === "golden" ? 0.72 : 0.28,
+      roughness: 0.92,
       side: THREE.DoubleSide
     });
-    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfff3d4 });
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfff5db });
 
     const g = new THREE.Group();
     const h = item.height || 24;
-    const cx = item.x + item.size_x / 2;
-    const cz = item.y + item.size_y / 2;
-    this._addContactShadow(g, cx, cz, item.size_x + 6, item.size_y + 6, 0.34);
+    const w = item.size_x;
+    const d = item.size_y;
+    const cx = item.x + w / 2;
+    const cz = item.y + d / 2;
+    this._addContactShadow(g, cx, cz, w + 6, d + 6, 0.36);
 
-    // Sculpted Fluted Oak Side Table (matches the warm vertical fluted look in your North Star visual!)
-    const rDrum = Math.min(item.size_x, item.size_y) * 0.44;
-    const topCap = new THREE.Mesh(new THREE.CylinderGeometry(rDrum + 0.6, rDrum + 0.6, 1.6, 32), woodMat);
-    topCap.position.set(cx, h - 0.8, cz);
-    topCap.castShadow = true;
-    topCap.receiveShadow = true;
-    g.add(topCap);
+    // Outer beveled champagne-pewter rectangular cabinet frame
+    this._addRoundedBox(g, cx, h / 2, cz, w, h, d, 0.45, trimMat, true);
 
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(rDrum - 0.3, rDrum - 0.3, h - 1.6, 24), flutedMat);
-    core.position.set(cx, (h - 1.6) / 2, cz);
-    core.castShadow = true;
-    g.add(core);
+    // Recessed reflective silver-glass mirror panels on top & all 4 vertical sides
+    const inset = 2.0;
+    this._addBox(g, cx, h + 0.05, cz, Math.max(4, w - inset * 2), 0.16, Math.max(4, d - inset * 2), mirrorMat);
+    this._addBox(g, cx, h / 2, cz + d / 2 + 0.04, Math.max(4, w - inset * 2), Math.max(4, h - inset * 2), 0.14, mirrorMat);
+    this._addBox(g, cx, h / 2, cz - d / 2 - 0.04, Math.max(4, w - inset * 2), Math.max(4, h - inset * 2), 0.14, mirrorMat);
+    this._addBox(g, cx + w / 2 + 0.04, h / 2, cz, 0.14, Math.max(4, h - inset * 2), Math.max(4, d - inset * 2), mirrorMat);
+    this._addBox(g, cx - w / 2 - 0.04, h / 2, cz, 0.14, Math.max(4, h - inset * 2), Math.max(4, d - inset * 2), mirrorMat);
 
-    const slatCount = 24;
-    const staveGeo = new THREE.CylinderGeometry(0.65, 0.65, h - 1.8, 8);
-    for (let i = 0; i < slatCount; i++) {
-      const a = (i / slatCount) * Math.PI * 2;
-      const stave = new THREE.Mesh(staveGeo, woodMat);
-      stave.position.set(cx + Math.cos(a) * rDrum, (h - 1.8) / 2, cz + Math.sin(a) * rDrum);
-      g.add(stave);
-    }
+    // Subtle crisp inner bevel trim lines framing the top mirror
+    const bevelMat = new THREE.MeshStandardMaterial({ color: 0x6f6356, roughness: 0.4, metalness: 0.5 });
+    this._addBox(g, cx, h + 0.02, cz + d / 2 - inset, w - inset * 2 + 0.4, 0.12, 0.35, bevelMat);
+    this._addBox(g, cx, h + 0.02, cz - d / 2 + inset, w - inset * 2 + 0.4, 0.12, 0.35, bevelMat);
+    this._addBox(g, cx + w / 2 - inset, h + 0.02, cz, 0.35, 0.12, d - inset * 2 + 0.4, bevelMat);
+    this._addBox(g, cx - w / 2 + inset, h + 0.02, cz, 0.35, 0.12, d - inset * 2 + 0.4, bevelMat);
 
-    // Lathed Sculpted Ceramic Gourd Lamp + Glowing Inner Bulb Core!
-    const profile = [
-      new THREE.Vector2(0.0, 0.0), new THREE.Vector2(4.2, 0.0), new THREE.Vector2(5.5, 3.2),
-      new THREE.Vector2(5.2, 6.4), new THREE.Vector2(3.1, 9.0), new THREE.Vector2(1.4, 10.4), new THREE.Vector2(1.4, 11.4)
+    // Tall Sculpted Brushed-Gold Pedestal Lamp (flared circular base + slender organic undulating gold stem!)
+    const lx = cx;
+    const lz = cz;
+    const goldProfile = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(4.4, 0.0),
+      new THREE.Vector2(4.2, 0.55),
+      new THREE.Vector2(2.3, 1.3),
+      new THREE.Vector2(1.35, 2.8),
+      new THREE.Vector2(1.15, 6.0),
+      new THREE.Vector2(1.45, 9.2),
+      new THREE.Vector2(1.1, 12.2),
+      new THREE.Vector2(1.65, 15.2),
+      new THREE.Vector2(1.8, 16.4),
+      new THREE.Vector2(0.95, 17.2)
     ];
-    const lampBase = new THREE.Mesh(new THREE.LatheGeometry(profile, 32), ceramicMat);
-    lampBase.position.set(cx, h, cz);
-    lampBase.castShadow = true;
-    g.add(lampBase);
+    const lampPedestal = new THREE.Mesh(new THREE.LatheGeometry(goldProfile, 32), goldMat);
+    lampPedestal.position.set(lx, h + 0.1, lz);
+    lampPedestal.castShadow = true;
+    g.add(lampPedestal);
 
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 2.2, 16), brassMat);
-    neck.position.set(cx, h + 11.6, cz);
-    g.add(neck);
-
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(1.4, 14, 12), bulbMat);
-    bulb.position.set(cx, h + 14.8, cz);
+    // Warm glowing inner bulb core
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(1.5, 14, 12), bulbMat);
+    bulb.position.set(lx, h + 21.2, lz);
     g.add(bulb);
 
-    const shade = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 8.6, 10.8, 32, 1, true), shadeMat);
-    shade.position.set(cx, h + 16.5, cz);
+    // Large straight-sided cylindrical off-white linen drum shade (matches uploaded photo!)
+    const shadeH = 12.4;
+    const shadeR = Math.min(8.8, Math.min(w, d) * 0.43);
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(shadeR - 0.25, shadeR, shadeH, 36, 1, true), shadeMat);
+    shade.position.set(lx, h + 16.8 + shadeH / 2, lz);
+    shade.castShadow = true;
     g.add(shade);
 
-    // Delicate glass bud vase with white hydrangea blooms
-    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xeef5f7, roughness: 0.08, transmission: 0.72, transparent: true, opacity: 0.52 });
-    const petalMat = new THREE.MeshStandardMaterial({ color: 0xfcf9f4, roughness: 0.85 });
-    const vx = cx + rDrum * 0.56;
-    const vz = cz + rDrum * 0.34;
-    const vase = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.9, 3.5, 18), glassMat);
-    vase.position.set(vx, h + 1.75, vz);
-    g.add(vase);
-    for (const [oxP, oyP, ozP] of [[0, 4.3, 0], [-1.0, 3.8, 0.7], [1.0, 3.9, -0.6], [0.2, 4.0, 1.0]]) {
-      const bloom = new THREE.Mesh(new THREE.DodecahedronGeometry(1.25, 1), petalMat);
-      bloom.position.set(vx + oxP, h + oyP, vz + ozP);
-      g.add(bloom);
-    }
     this.sceneGroup.add(g);
   }
 
@@ -1508,27 +1469,30 @@ export class Viewer3D {
   }
 
   _buildTV(tv, room, finishes) {
-    const mode = finishes.tvMode || "frame_art";
-    const tvTex = this.tex.tvMaps[mode] || this.tex.tvMaps.frame_art;
+    const mode = finishes.tvMode || "off";
+    const tvTex = this.tex.tvMaps[mode] || this.tex.tvMaps.off;
     const isFrameArt = mode === "frame_art";
     const isOff = mode === "off";
 
     const bezelMat = isFrameArt
-      ? new THREE.MeshStandardMaterial({ color: 0xc29a6c, roughness: 0.45 }) // Sleek oak Samsung Frame bezel!
-      : new THREE.MeshPhysicalMaterial({ color: 0x141415, roughness: 0.22, clearcoat: 0.4 });
+      ? new THREE.MeshStandardMaterial({ color: 0xc29a6c, roughness: 0.45 })
+      : new THREE.MeshPhysicalMaterial({ color: 0x0e0f11, roughness: 0.26, metalness: 0.35, clearcoat: 0.35 });
     const screenMat = new THREE.MeshPhysicalMaterial({
       map: tvTex,
       emissiveMap: isOff ? null : tvTex,
       emissive: isOff ? 0x000000 : 0xffffff,
       emissiveIntensity: isOff ? 0 : isFrameArt ? (this.lightingMode === "evening" ? 0.45 : 0.22) : (this.lightingMode === "evening" ? 0.92 : 0.34),
-      roughness: isFrameArt ? 0.55 : 0.12,
-      clearcoat: isFrameArt ? 0.1 : 0.7
+      roughness: isFrameArt ? 0.55 : isOff ? 0.14 : 0.12,
+      metalness: isOff ? 0.08 : 0.0,
+      clearcoat: isFrameArt ? 0.1 : 0.78,
+      clearcoatRoughness: 0.14
     });
-    const armMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2c, roughness: 0.35, metalness: 0.78 });
-    const jointMat = new THREE.MeshStandardMaterial({ color: 0x45474a, roughness: 0.28, metalness: 0.88 });
+    const armMat = new THREE.MeshStandardMaterial({ color: 0x222326, roughness: 0.35, metalness: 0.78 });
+    const jointMat = new THREE.MeshStandardMaterial({ color: 0x3b3d42, roughness: 0.28, metalness: 0.88 });
 
     const ext = Math.max(3, Math.min(30, tv.arm_extension_in ?? 5));
     const swivelRad = -((tv.swivel_angle_deg || 0) * Math.PI) / 180;
+    const tiltRad = -((tv.tilt_angle_deg || 0) * Math.PI) / 180; // negative tilt_angle_deg tilts top forward/downward toward sofa!
     const yH = tv.mount_center_z || 52;
     const wall = tv.wall || "back";
 
@@ -1581,10 +1545,15 @@ export class Viewer3D {
     pivot.position.set(0, yH, ext);
     pivot.rotation.y = swivelRad;
     this._addRoundedBox(pivot, 0, 0, -1.1, 10, 9, 1.0, 0.2, jointMat);
-    this._addRoundedBox(pivot, 0, 0, 0, tv.width, tv.height, 1.35, 0.3, bezelMat, true);
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(tv.width - 1.8, tv.height - 1.8), screenMat);
-    screen.position.set(0, 0, 0.72);
-    pivot.add(screen);
+
+    // Real vertical tilt hinge (negative degrees = tilted downward toward seating!)
+    const tiltGroup = new THREE.Group();
+    tiltGroup.rotation.x = tiltRad;
+    this._addRoundedBox(tiltGroup, 0, 0, 0, tv.width, tv.height, 1.25, 0.25, bezelMat, true);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(tv.width - 1.2, tv.height - 1.2), screenMat);
+    screen.position.set(0, 0, 0.66);
+    tiltGroup.add(screen);
+    pivot.add(tiltGroup);
 
     mountRoot.add(pivot);
     this.sceneGroup.add(mountRoot);

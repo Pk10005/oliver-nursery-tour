@@ -530,10 +530,13 @@ export function ensureFinishes(state) {
       rug: "jute",
       crib: "oak",
       kallax: "white",
-      tvMode: "frame_art"
+      tvMode: "off"
     };
   }
-  if (state.tv && !state.tv.wall) state.tv.wall = "back";
+  if (state.tv) {
+    if (!state.tv.wall) state.tv.wall = "back";
+    if (typeof state.tv.tilt_angle_deg !== "number") state.tv.tilt_angle_deg = 0;
+  }
   return state.finishes;
 }
 

@@ -203,10 +203,14 @@ async function loadStateAndRenders() {
         for (const [sid, sc] of Object.entries(fresh.scenarios)) {
           if (!parsed.scenarios[sid]) parsed.scenarios[sid] = sc;
         }
-        // Apply confirmed flat ceiling upgrade even on existing cached local states
+        // Apply confirmed flat ceiling & sleek black TV defaults on older cached local states
         if (parsed.room && fresh.room?.soffit_drop === 0) {
           parsed.room.soffit_drop = 0;
           if (parsed.room.survey_status) parsed.room.survey_status.soffit_drop = "confirmed_flat";
+        }
+        if (parsed.tv && typeof parsed.tv.tilt_angle_deg !== "number") {
+          parsed.tv.tilt_angle_deg = 0;
+          if (parsed.finishes && parsed.finishes.tvMode === "frame_art") parsed.finishes.tvMode = "off";
         }
         state = parsed;
       } catch {
@@ -365,7 +369,10 @@ function updateAll(opts = {}) {
 
   const edLabel = document.getElementById("editor-2d-label");
   if (edLabel) {
-    if (selectedId === "__curtain__") {
+    if (selectedId === "__tv__") {
+      const tv = state.tv;
+      edLabel.textContent = `Wall TV (${(tv.wall || "back").toUpperCase()} · x=${tv.x_center}", Out ${tv.arm_extension_in ?? 5}", Swivel ${tv.swivel_angle_deg}°, Tilt ${tv.tilt_angle_deg || 0}°) · Drag TV or ↻`;
+    } else if (selectedId === "__curtain__") {
       const cs = audit.curtainSpec;
       const zLbl = { right: "Back-Right", left: "By Window", window_u: "Window U-Nook", straight: "Wall-to-Wall" }[cs.side] || cs.side;
       edLabel.textContent = `Curtain (${zLbl} · x=${cs.trackX}", y=${cs.frontY}") · Drag track/corner ✥ or relocate`;

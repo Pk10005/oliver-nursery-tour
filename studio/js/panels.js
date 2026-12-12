@@ -94,7 +94,49 @@ function buildAuditHTML(state, audit, selectedId) {
     }
   }
 
-  if (selectedId === "__curtain__") {
+  if (selectedId === "__tv__") {
+    const tv = state.tv;
+    const tvWall = tv.wall || "back";
+    const tilt = tv.tilt_angle_deg || 0;
+    html += `
+      <div class="section-title">Selected · Wall-Mounted TV</div>
+      <div class="card card-accent">
+        <div class="metric-row" style="margin-bottom:8px;">
+          <span class="mono-subtle">${tvWall.toUpperCase()} wall · x=${tv.x_center}" · out ${tv.arm_extension_in ?? 5}"</span>
+          <span class="pill neutral">Swivel ${tv.swivel_angle_deg}° · Tilt ${tilt}°</span>
+        </div>
+        <div class="micro-label">Mounting Wall &amp; Quick Presets</div>
+        <div class="btn-row" style="margin-bottom:7px;">
+          <button class="btn small ${tvWall === "back" ? "primary" : ""}" data-sel-tv-wall="back">Back Wall</button>
+          <button class="btn small ${tvWall === "right" ? "primary" : ""}" data-sel-tv-wall="right">Right Wall</button>
+          <button class="btn small ${tvWall === "left" ? "primary" : ""}" data-sel-tv-wall="left">Left Wall</button>
+        </div>
+        <div class="btn-row" style="margin-bottom:10px;">
+          <button class="btn small" data-sel-tv-preset="flush">Flush (4")</button>
+          <button class="btn small" data-sel-tv-preset="mid">Mid (14")</button>
+          <button class="btn small" data-sel-tv-preset="sofa">Sofa Swing (22")</button>
+          <button class="btn small" data-sel-tv-preset="tilt_down">Tilt −8°</button>
+        </div>
+        <div class="field-grid">
+          <label>Slide Along Wall <small>${tv.x_center}"</small></label>
+          <input type="range" min="25" max="120" step="0.5" value="${tv.x_center}" data-sel-tv="x_center" />
+
+          <label>Pull Out / In <small>${tv.arm_extension_in ?? 5}" (3"–28")</small></label>
+          <input type="range" min="3" max="28" step="0.5" value="${tv.arm_extension_in ?? 5}" data-sel-tv="arm_extension_in" />
+
+          <label>Swivel Left ↔ Right <small>${tv.swivel_angle_deg}°</small></label>
+          <input type="range" min="-65" max="75" step="1" value="${tv.swivel_angle_deg}" data-sel-tv="swivel_angle_deg" />
+
+          <label>Tilt Down ↕ Up <small>${tilt}° (${tilt < 0 ? "angled down" : tilt > 0 ? "angled up" : "level"})</small></label>
+          <input type="range" min="-15" max="10" step="1" value="${tilt}" data-sel-tv="tilt_angle_deg" />
+
+          <label>Mount Height <small>${tv.mount_center_z}" center</small></label>
+          <input type="range" min="38" max="66" step="1" value="${tv.mount_center_z}" data-sel-tv="mount_center_z" />
+        </div>
+        <div class="metric-meta" style="margin-top:7px;">Drag the black TV bar on the 2D plan to slide or pull out, or drag its blue <strong>↻</strong> knob to swivel!</div>
+      </div>
+    `;
+  } else if (selectedId === "__curtain__") {
     const cs = audit.curtainSpec;
     const zoneNames = { right: "Back-Right", left: "By Window (Left)", window_u: "Window U-Nook", straight: "Wall-to-Wall" };
     html += `
@@ -254,6 +296,49 @@ function wireAuditEvents(container, state, audit, selectedId, onStateMutate) {
       }
       onStateMutate();
     });
+  });
+
+  container.querySelectorAll("[data-sel-tv-wall]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const w = btn.getAttribute("data-sel-tv-wall");
+      state.tv.wall = w;
+      state.tv.x_center = w === "back" ? 43 : 54;
+      state.tv.arm_extension_in = 5;
+      state.tv.swivel_angle_deg = 0;
+      scenario.tv_x_center = state.tv.x_center;
+      onStateMutate();
+    });
+  });
+
+  container.querySelectorAll("[data-sel-tv-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const p = btn.getAttribute("data-sel-tv-preset");
+      if (p === "flush") { state.tv.arm_extension_in = 4; state.tv.swivel_angle_deg = 0; state.tv.tilt_angle_deg = 0; }
+      else if (p === "mid") { state.tv.arm_extension_in = 14; state.tv.swivel_angle_deg = 24; }
+      else if (p === "sofa") { state.tv.arm_extension_in = 22; state.tv.swivel_angle_deg = 48; }
+      else if (p === "tilt_down") { state.tv.tilt_angle_deg = (state.tv.tilt_angle_deg || 0) < -4 ? 0 : -8; }
+      onStateMutate();
+    });
+  });
+
+  container.querySelectorAll("[data-sel-tv]").forEach((el) => {
+    const apply = (skipInspector) => {
+      const k = el.getAttribute("data-sel-tv");
+      const val = parseFloat(el.value);
+      state.tv[k] = val;
+      if (k === "x_center") scenario.tv_x_center = val;
+      const lblSmall = el.previousElementSibling?.querySelector("small");
+      if (lblSmall) {
+        if (k === "x_center") lblSmall.textContent = `${val}"`;
+        else if (k === "arm_extension_in") lblSmall.textContent = `${val}" (3"–28")`;
+        else if (k === "swivel_angle_deg") lblSmall.textContent = `${val}°`;
+        else if (k === "tilt_angle_deg") lblSmall.textContent = `${val}° (${val < 0 ? "angled down" : val > 0 ? "angled up" : "level"})`;
+        else if (k === "mount_center_z") lblSmall.textContent = `${val}" center`;
+      }
+      onStateMutate(skipInspector ? { skipInspector: true } : undefined);
+    };
+    el.addEventListener("input", () => apply(true));
+    el.addEventListener("change", () => apply(false));
   });
 
   container.querySelectorAll("[data-curtain-nudge]").forEach((btn) => {
@@ -672,6 +757,9 @@ function buildCurtainTvHTML(state, audit) {
         <label>Swivel Angle <small>${tv.swivel_angle_deg}°</small></label>
         <input type="range" min="-65" max="75" step="1" value="${tv.swivel_angle_deg}" data-tv="swivel_angle_deg" />
 
+        <label>Tilt Down ↕ Up <small>${tv.tilt_angle_deg || 0}°</small></label>
+        <input type="range" min="-15" max="10" step="1" value="${tv.tilt_angle_deg || 0}" data-tv="tilt_angle_deg" />
+
         <label>Mount Height <small>${tv.mount_center_z}" center</small></label>
         <input type="range" min="38" max="66" step="1" value="${tv.mount_center_z}" data-tv="mount_center_z" />
 
@@ -781,6 +869,7 @@ function wireCurtainTvEvents(container, state, onStateMutate) {
         if (k === "x_center") lblSmall.textContent = `${val}"`;
         else if (k === "arm_extension_in") lblSmall.textContent = `${val}" (3"–28")`;
         else if (k === "swivel_angle_deg") lblSmall.textContent = `${val}°`;
+        else if (k === "tilt_angle_deg") lblSmall.textContent = `${val}°`;
         else if (k === "mount_center_z") lblSmall.textContent = `${val}" center`;
       }
       onStateMutate(skipInspector ? { skipInspector: true } : undefined);

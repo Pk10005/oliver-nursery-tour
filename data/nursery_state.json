@@ -77,7 +77,8 @@
     "arm_extension_in": 5,
     "mount_type": "Articulating full-motion wall mount",
     "status": "estimated",
-    "wall": "back"
+    "wall": "back",
+    "tilt_angle_deg": 0
   },
   "curtain": {
     "track_system": "custom_l_track",
@@ -88,7 +89,7 @@
     "ceiling_clearance_in": 1.25,
     "floor_clearance_in": 0.75,
     "mesh_header_in": 0,
-    "open_pct": 78,
+    "open_pct": 100,
     "fabric_name": "Warm Oatmeal Linen-Look Room Darkening"
   },
   "kallax_config": {
@@ -240,7 +241,7 @@
           "size_x": 30,
           "size_y": 20,
           "height": 24,
-          "color": "#B38E68",
+          "color": "#C5BFB6",
           "status": "estimated",
           "locked": false,
           "keep_required": true,
@@ -394,7 +395,7 @@
           "size_x": 30,
           "size_y": 20,
           "height": 24,
-          "color": "#B38E68",
+          "color": "#C5BFB6",
           "status": "estimated",
           "locked": false,
           "keep_required": true,
@@ -548,7 +549,7 @@
           "size_x": 22,
           "size_y": 20,
           "height": 24,
-          "color": "#B38E68",
+          "color": "#C5BFB6",
           "status": "estimated",
           "locked": false,
           "keep_required": true,
@@ -702,7 +703,7 @@
           "size_x": 30,
           "size_y": 20,
           "height": 24,
-          "color": "#B38E68",
+          "color": "#C5BFB6",
           "status": "estimated",
           "locked": false,
           "keep_required": true,
@@ -856,7 +857,7 @@
           "size_x": 30,
           "size_y": 20,
           "height": 24,
-          "color": "#B38E68",
+          "color": "#C5BFB6",
           "status": "estimated",
           "locked": false,
           "keep_required": true,
@@ -1010,7 +1011,7 @@
           "size_x": 20,
           "size_y": 30,
           "height": 24,
-          "color": "#B38E68",
+          "color": "#C5BFB6",
           "status": "estimated",
           "locked": false,
           "keep_required": true,
@@ -1164,7 +1165,7 @@
           "size_x": 20,
           "size_y": 30,
           "height": 24,
-          "color": "#B38E68",
+          "color": "#C5BFB6",
           "status": "estimated",
           "locked": false,
           "keep_required": true,
@@ -1320,7 +1321,7 @@
           "size_x": 30,
           "size_y": 20,
           "height": 24,
-          "color": "#B38E68",
+          "color": "#C5BFB6",
           "status": "estimated",
           "locked": false,
           "keep_required": true,
@@ -1478,7 +1479,7 @@
           "size_x": 20,
           "size_y": 30,
           "height": 24,
-          "color": "#B38E68",
+          "color": "#C5BFB6",
           "status": "estimated",
           "locked": false,
           "keep_required": true,
@@ -1533,6 +1534,6 @@
     "rug": "jute",
     "crib": "oak",
     "kallax": "white",
-    "tvMode": "frame_art"
+    "tvMode": "off"
   }
 }
