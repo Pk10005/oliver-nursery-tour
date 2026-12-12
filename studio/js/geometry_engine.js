@@ -58,8 +58,8 @@ export function computeCurtainSpec(state) {
   const kallax = f.kallax;
   const crib = f.crib;
 
-  // Support placing the curtained nursery on EITHER the right wall ("right") OR left window wall ("left")!
-  // Auto-detect from crib vs KALLAX positions if scenario.curtain_side isn't explicitly set.
+  // Support relocating the curtained nursery anywhere in the room:
+  // "right" (Back-Right L), "left" (Back-Left By Window L), "window_u" (Window U-Nook), "straight" (Wall-to-Wall)
   let side = scenario.curtain_side;
   if (!side) {
     if (crib && crib.visible && kallax && kallax.visible) {
@@ -73,7 +73,9 @@ export function computeCurtainSpec(state) {
 
   let trackX = scenario.curtain_track_x;
   if (typeof trackX !== "number" || isNaN(trackX)) {
-    if (kallax && kallax.visible) {
+    if (side === "window_u") {
+      trackX = 56;
+    } else if (kallax && kallax.visible) {
       trackX = side === "left"
         ? Math.max(12, kallax.x - (curtain.offset_from_kallax_right || 2.5))
         : Math.min(room.back_wall_width - 12, kallax.x + kallax.size_x + (curtain.offset_from_kallax_right || 2.5));
@@ -84,12 +86,27 @@ export function computeCurtainSpec(state) {
   trackX = Math.max(12, Math.min(room.back_wall_width - 12, trackX));
 
   const frontY = scenario.curtain_front_y ?? curtain.front_return_y ?? 110;
-  const legA = Math.max(20, frontY); // back wall y=0 to corner y=frontY
-  const legB = side === "left"
-    ? Math.max(20, trackX) // corner x=trackX to LEFT window wall (x=0)
-    : Math.max(20, room.back_wall_width - trackX); // corner x=trackX to RIGHT wall (x=146)
+  const backY = side === "window_u"
+    ? Math.max(0, Math.min(frontY - 24, scenario.curtain_back_y ?? 16))
+    : 0;
   const r = curtain.corner_radius || 6;
-  const totalRun = (legA - r) + (legB - r) + (Math.PI * 0.5 * r);
+
+  let legA, legB, totalRun;
+  if (side === "straight") {
+    legA = 0;
+    legB = room.back_wall_width;
+    totalRun = room.back_wall_width;
+  } else if (side === "window_u") {
+    legA = Math.max(20, frontY - backY); // vertical depth parallel to window
+    legB = Math.max(20, trackX);         // each horizontal return to x=0 window wall
+    totalRun = (legA - 2 * r) + 2 * (legB - r) + Math.PI * r;
+  } else {
+    legA = Math.max(20, frontY); // back wall y=0 to corner y=frontY
+    legB = side === "left"
+      ? Math.max(20, trackX) // corner x=trackX to LEFT window wall (x=0)
+      : Math.max(20, room.back_wall_width - trackX); // corner x=trackX to RIGHT wall (x=146)
+    totalRun = (legA - r) + (legB - r) + (Math.PI * 0.5 * r);
+  }
 
   const fullness = curtain.fullness_multiplier || 1.85;
   const flatFabricWidth = totalRun * fullness;
@@ -102,29 +119,46 @@ export function computeCurtainSpec(state) {
     room.ceiling_height - (curtain.ceiling_clearance_in || 1.25) - (curtain.floor_clearance_in || 0.75)
   );
 
-  // Check distance from curtain track to crib perimeter (works for both left and right sides!)
+  // Check distance from curtain track to crib perimeter across all 4 layouts
   let cribToTrackX = null;
   let cribToTrackFrontY = null;
   if (crib && crib.visible) {
-    cribToTrackX = side === "left"
-      ? trackX - (crib.x + crib.size_x)
-      : crib.x - trackX;
+    if (side === "left" || side === "window_u") {
+      cribToTrackX = trackX - (crib.x + crib.size_x);
+    } else if (side === "right") {
+      cribToTrackX = crib.x - trackX;
+    }
     cribToTrackFrontY = frontY - (crib.y + crib.size_y);
   }
 
-  // Check sprinkler proximity to curtain L-track
+  // Check sprinkler proximity to curtain track
   const sprinklerAlerts = [];
   for (const sp of room.sprinklers || []) {
-    const dyA = sp.y < 0 ? -sp.y : sp.y > frontY ? sp.y - frontY : 0;
-    const distA = Math.hypot(sp.x - trackX, dyA);
-    const minBx = side === "left" ? 0 : trackX;
-    const maxBx = side === "left" ? trackX : room.back_wall_width;
-    const dxB = sp.x < minBx ? minBx - sp.x : sp.x > maxBx ? sp.x - maxBx : 0;
-    const distB = Math.hypot(dxB, sp.y - frontY);
-    const minDist = Math.min(distA, distB);
-    const insideNursery = side === "left"
-      ? (sp.x < trackX && sp.y < frontY)
-      : (sp.x > trackX && sp.y < frontY);
+    let minDist = 999;
+    let insideNursery = false;
+    if (side === "straight") {
+      minDist = Math.abs(sp.y - frontY);
+      insideNursery = sp.y < frontY;
+    } else if (side === "window_u") {
+      const dyA = sp.y < backY ? backY - sp.y : sp.y > frontY ? sp.y - frontY : 0;
+      const distA = Math.hypot(sp.x - trackX, dyA);
+      const dxTop = sp.x > trackX ? sp.x - trackX : 0;
+      const distTop = Math.hypot(dxTop, sp.y - backY);
+      const distBot = Math.hypot(dxTop, sp.y - frontY);
+      minDist = Math.min(distA, distTop, distBot);
+      insideNursery = sp.x < trackX && sp.y > backY && sp.y < frontY;
+    } else {
+      const dyA = sp.y < 0 ? -sp.y : sp.y > frontY ? sp.y - frontY : 0;
+      const distA = Math.hypot(sp.x - trackX, dyA);
+      const minBx = side === "left" ? 0 : trackX;
+      const maxBx = side === "left" ? trackX : room.back_wall_width;
+      const dxB = sp.x < minBx ? minBx - sp.x : sp.x > maxBx ? sp.x - maxBx : 0;
+      const distB = Math.hypot(dxB, sp.y - frontY);
+      minDist = Math.min(distA, distB);
+      insideNursery = side === "left"
+        ? (sp.x < trackX && sp.y < frontY)
+        : (sp.x > trackX && sp.y < frontY);
+    }
     sprinklerAlerts.push({
       id: sp.id,
       label: sp.label,
@@ -137,6 +171,7 @@ export function computeCurtainSpec(state) {
   return {
     side,
     trackX: round2(trackX),
+    backY: round2(backY),
     frontY: round2(frontY),
     legA: round2(legA),
     legB: round2(legB),

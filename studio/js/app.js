@@ -178,7 +178,7 @@ async function init() {
 
   planner2D = new Planner2D(
     document.getElementById("planner-svg"),
-    () => updateAll(),
+    (opts) => updateAll(opts),
     (id) => { selectedId = id; updateAll(); }
   );
   document.getElementById("planner-svg").addEventListener("pointerdown", () => pushUndo(), true);
@@ -263,8 +263,9 @@ function handleStoryTourUI(info) {
   if (cSlider && state) cSlider.value = state.curtain.open_pct;
 }
 
-function updateAll() {
+function updateAll(opts = {}) {
   if (!state) return;
+  const { skipInspector = false } = opts || {};
   const audit = auditLayout(state);
   const sc = getActiveScenario(state);
 
@@ -283,25 +284,39 @@ function updateAll() {
   planner2D.render(state, audit);
   if (viewer3D) viewer3D.renderState(state, audit);
 
+  const flipBtn = document.getElementById("btn-2d-flip-curtain");
+  if (flipBtn) {
+    const isWindowSide = audit.curtainSpec.side === "left" || audit.curtainSpec.side === "window_u";
+    flipBtn.innerHTML = `${ICONS.flip}<span>${isWindowSide ? "To Right" : "To Window"}</span>`;
+  }
+
   const edLabel = document.getElementById("editor-2d-label");
   if (edLabel) {
-    const selItem = selectedId ? sc.furniture.find((i) => i.id === selectedId) : null;
-    edLabel.textContent = selItem
-      ? `${selItem.label} (${selItem.x}", ${selItem.y}") · Drag or Rotate 90°`
-      : "Drag furniture, curtain handles, or TV — 3D updates live";
+    if (selectedId === "__curtain__") {
+      const cs = audit.curtainSpec;
+      const zLbl = { right: "Back-Right", left: "By Window", window_u: "Window U-Nook", straight: "Wall-to-Wall" }[cs.side] || cs.side;
+      edLabel.textContent = `Curtain (${zLbl} · x=${cs.trackX}", y=${cs.frontY}") · Drag track/corner ✥ or relocate`;
+    } else {
+      const selItem = selectedId ? sc.furniture.find((i) => i.id === selectedId) : null;
+      edLabel.textContent = selItem
+        ? `${selItem.label} (${selItem.x}", ${selItem.y}") · Drag or Rotate 90°`
+        : "Drag furniture, curtain track/corner ✥, or TV — 3D updates live";
+    }
   }
 
   renderShowcaseFinishPopover();
-  renderInspector({
-    container: document.getElementById("inspector-body"),
-    activeTab,
-    state,
-    audit,
-    selectedId,
-    rendersList,
-    onStateMutate: () => updateAll(),
-    onOpenLightbox: (src) => openLightbox(src)
-  });
+  if (!skipInspector) {
+    renderInspector({
+      container: document.getElementById("inspector-body"),
+      activeTab,
+      state,
+      audit,
+      selectedId,
+      rendersList,
+      onStateMutate: (mOpts) => updateAll(mOpts),
+      onOpenLightbox: (src) => openLightbox(src)
+    });
+  }
 }
 
 function syncTvSwingLabel() {
@@ -529,12 +544,19 @@ function wireToolbar() {
   document.getElementById("btn-2d-flip-curtain")?.addEventListener("click", () => {
     pushUndo();
     const sc = getActiveScenario(state);
-    const nextSide = (sc.curtain_side || "right") === "right" ? "left" : "right";
+    const curAudit = auditLayout(state);
+    const curSide = curAudit.curtainSpec.side;
+    const nextSide = (curSide === "right" || curSide === "straight") ? "left" : "right";
     sc.curtain_side = nextSide;
-    sc.curtain_track_x = nextSide === "left" ? 54 : 93.875;
+    if (nextSide === "left") {
+      sc.curtain_track_x = 56;
+    } else {
+      delete sc.curtain_track_x;
+    }
+    selectedId = "__curtain__";
     persistLocalQuietly();
     updateAll();
-    showToast(nextSide === "left" ? "Curtains moved to Left Window Wall" : "Curtains moved to Right Wall");
+    showToast(nextSide === "left" ? "Curtains relocated to Left Window Wall" : "Curtains relocated to Right Wall");
   });
 
   const doUndo = () => {
@@ -725,6 +747,10 @@ function wire3DOverlay() {
 
   const cSlider = document.getElementById("curtain-slider-3d");
   cSlider.addEventListener("input", () => {
+    state.curtain.open_pct = parseInt(cSlider.value, 10);
+    updateAll({ skipInspector: true });
+  });
+  cSlider.addEventListener("change", () => {
     state.curtain.open_pct = parseInt(cSlider.value, 10);
     updateAll();
   });

@@ -1593,22 +1593,39 @@ export class Viewer3D {
     const trackY = H - 0.75;
     const trackMat = new THREE.MeshStandardMaterial({ color: 0xf1efea, roughness: 0.28, metalness: 0.42 });
 
-    const r = cs.cornerRadius;
+    const r = Math.min(cs.cornerRadius, Math.max(2, (cs.frontY - (cs.backY || 0)) * 0.35));
     const W = state.room.back_wall_width;
     const pts = [];
-    for (let i = 0; i <= 20; i++) pts.push(new THREE.Vector3(cs.trackX, trackY, (cs.frontY - r) * (i / 20)));
-    if (cs.side === "left") {
-      for (let i = 1; i <= 14; i++) {
-        const a = (Math.PI / 2) * (i / 14);
+    if (cs.side === "straight") {
+      for (let i = 0; i <= 32; i++) pts.push(new THREE.Vector3(W * (i / 32), trackY, cs.frontY));
+    } else if (cs.side === "window_u") {
+      const bY = cs.backY || 0;
+      for (let i = 0; i <= 14; i++) pts.push(new THREE.Vector3((cs.trackX - r) * (i / 14), trackY, bY));
+      for (let i = 1; i <= 10; i++) {
+        const a = -Math.PI / 2 + (Math.PI / 2) * (i / 10);
+        pts.push(new THREE.Vector3(cs.trackX - r + Math.cos(a) * r, trackY, bY + r + Math.sin(a) * r));
+      }
+      for (let i = 1; i <= 16; i++) pts.push(new THREE.Vector3(cs.trackX, trackY, bY + r + (cs.frontY - bY - 2 * r) * (i / 16)));
+      for (let i = 1; i <= 10; i++) {
+        const a = (Math.PI / 2) * (i / 10);
         pts.push(new THREE.Vector3(cs.trackX - r + Math.cos(a) * r, trackY, cs.frontY - r + Math.sin(a) * r));
       }
-      for (let i = 1; i <= 18; i++) pts.push(new THREE.Vector3((cs.trackX - r) * (1 - i / 18), trackY, cs.frontY));
+      for (let i = 1; i <= 14; i++) pts.push(new THREE.Vector3((cs.trackX - r) * (1 - i / 14), trackY, cs.frontY));
     } else {
-      for (let i = 1; i <= 14; i++) {
-        const a = Math.PI - (Math.PI / 2) * (i / 14);
-        pts.push(new THREE.Vector3(cs.trackX + r + Math.cos(a) * r, trackY, cs.frontY - r + Math.sin(a) * r));
+      for (let i = 0; i <= 20; i++) pts.push(new THREE.Vector3(cs.trackX, trackY, (cs.frontY - r) * (i / 20)));
+      if (cs.side === "left") {
+        for (let i = 1; i <= 14; i++) {
+          const a = (Math.PI / 2) * (i / 14);
+          pts.push(new THREE.Vector3(cs.trackX - r + Math.cos(a) * r, trackY, cs.frontY - r + Math.sin(a) * r));
+        }
+        for (let i = 1; i <= 18; i++) pts.push(new THREE.Vector3((cs.trackX - r) * (1 - i / 18), trackY, cs.frontY));
+      } else {
+        for (let i = 1; i <= 14; i++) {
+          const a = Math.PI - (Math.PI / 2) * (i / 14);
+          pts.push(new THREE.Vector3(cs.trackX + r + Math.cos(a) * r, trackY, cs.frontY - r + Math.sin(a) * r));
+        }
+        for (let i = 1; i <= 18; i++) pts.push(new THREE.Vector3(cs.trackX + r + (W - (cs.trackX + r)) * (i / 18), trackY, cs.frontY));
       }
-      for (let i = 1; i <= 18; i++) pts.push(new THREE.Vector3(cs.trackX + r + (W - (cs.trackX + r)) * (i / 18), trackY, cs.frontY));
     }
 
     const curve = new THREE.CatmullRomCurve3(pts);
@@ -1642,7 +1659,9 @@ export class Viewer3D {
       side: THREE.DoubleSide
     });
 
-    const cornerT = Math.min(0.74, Math.max(0.55, cs.legA / (cs.legA + cs.legB)));
+    const cornerT = cs.side === "straight" || cs.side === "window_u"
+      ? 0.50
+      : Math.min(0.74, Math.max(0.55, cs.legA / Math.max(1, cs.legA + cs.legB)));
     const panelRanges = [
       [0.0, Math.max(0.16, cornerT * (1 - openFrac * 0.58))],
       [Math.min(0.95, cornerT + openFrac * (0.94 - cornerT)), 1.0]

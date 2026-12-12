@@ -100,7 +100,7 @@ export class Planner2D {
   _bindEvents() {
     this.svg.addEventListener("pointerdown", (e) => this._onPointerDown(e));
     window.addEventListener("pointermove", (e) => this._onPointerMove(e));
-    window.addEventListener("pointerup", () => this._onPointerUp());
+    window.addEventListener("pointerup", (e) => this._onPointerUp(e));
   }
 
   _clientToRoom(clientX, clientY) {
@@ -114,7 +114,45 @@ export class Planner2D {
   }
 
   _onPointerDown(e) {
-    // 1. Draggable multi-wall TV handle
+    // 1. Draggable curtain handles (entire vertical leg, horizontal leg, top U-leg, corner XY, and 1-click relocate pill!)
+    const curtainFlip = e.target.closest("[data-curtain-flip-2d]");
+    if (curtainFlip && this._state) {
+      const sc = getActiveScenario(this._state);
+      const curSide = this._lastCurtainSpec?.side || "right";
+      const nextSide = (curSide === "right" || curSide === "straight") ? "left" : "right";
+      sc.curtain_side = nextSide;
+      if (nextSide === "left") {
+        sc.curtain_track_x = 56;
+      } else {
+        delete sc.curtain_track_x;
+      }
+      this.selectedId = "__curtain__";
+      this.onSelect("__curtain__");
+      this.onChange();
+      e.preventDefault();
+      return;
+    }
+
+    const curtainHandle = e.target.closest("[data-curtain-handle]");
+    if (curtainHandle && this._state) {
+      const axis = curtainHandle.getAttribute("data-curtain-handle");
+      const pt = this._clientToRoom(e.clientX, e.clientY);
+      const sc = getActiveScenario(this._state);
+      this.selectedId = "__curtain__";
+      this.onSelect("__curtain__");
+      this.dragState = {
+        type: axis === "track_x" ? "curtain_x" : axis === "corner_xy" ? "curtain_xy" : axis === "back_y" ? "curtain_back_y" : "curtain_y",
+        startPt: pt,
+        origTrackX: this._lastCurtainSpec?.trackX ?? 93.875,
+        origBackY: this._lastCurtainSpec?.backY ?? 16,
+        origFrontY: sc.curtain_front_y ?? this._state.curtain.front_return_y ?? 110
+      };
+      try { this.svg.setPointerCapture?.(e.pointerId); } catch {}
+      e.preventDefault();
+      return;
+    }
+
+    // 2. Draggable multi-wall TV handle
     const tvHandle = e.target.closest("[data-tv-handle]");
     if (tvHandle && this._state) {
       const pt = this._clientToRoom(e.clientX, e.clientY);
@@ -125,24 +163,7 @@ export class Planner2D {
         origExt: this._state.tv.arm_extension_in ?? 5,
         wall: this._state.tv.wall || "back"
       };
-      try { tvHandle.setPointerCapture?.(e.pointerId); } catch {}
-      e.preventDefault();
-      return;
-    }
-
-    // 2. Draggable curtain handles (both X & Y)
-    const curtainHandle = e.target.closest("[data-curtain-handle]");
-    if (curtainHandle && this._state) {
-      const axis = curtainHandle.getAttribute("data-curtain-handle");
-      const pt = this._clientToRoom(e.clientX, e.clientY);
-      const sc = getActiveScenario(this._state);
-      this.dragState = {
-        type: axis === "track_x" ? "curtain_x" : "curtain_y",
-        startPt: pt,
-        origTrackX: this._lastCurtainSpec?.trackX ?? 93.875,
-        origFrontY: sc.curtain_front_y ?? this._state.curtain.front_return_y ?? 110
-      };
-      try { curtainHandle.setPointerCapture?.(e.pointerId); } catch {}
+      try { this.svg.setPointerCapture?.(e.pointerId); } catch {}
       e.preventDefault();
       return;
     }
@@ -174,7 +195,7 @@ export class Planner2D {
       startPt: pt,
       items: groupItems.map((gi) => ({ ref: gi, origX: gi.x, origY: gi.y }))
     };
-    try { target.setPointerCapture?.(e.pointerId); } catch {}
+    try { this.svg.setPointerCapture?.(e.pointerId); } catch {}
     e.preventDefault();
   }
 
@@ -212,23 +233,50 @@ export class Planner2D {
 
     if (this.dragState.type === "curtain_x") {
       const rawDx = pt.x - this.dragState.startPt.x;
-      const nextX = Math.max(18, Math.min(room.back_wall_width - 18, Math.round((this.dragState.origTrackX + rawDx) / 0.5) * 0.5));
+      const nextX = Math.max(12, Math.min(room.back_wall_width - 12, Math.round((this.dragState.origTrackX + rawDx) / 0.5) * 0.5));
       const sc = getActiveScenario(this._state);
       if (sc.curtain_track_x !== nextX) {
         sc.curtain_track_x = nextX;
-        this.onChange();
+        this.onChange({ skipInspector: true });
       }
       return;
     }
 
     if (this.dragState.type === "curtain_y") {
       const rawDy = pt.y - this.dragState.startPt.y;
-      const nextY = Math.max(38, Math.min(room.depth_to_cutoff + 16, Math.round((this.dragState.origFrontY + rawDy) / 0.5) * 0.5));
+      const nextY = Math.max(28, Math.min(room.depth_to_cutoff + 20, Math.round((this.dragState.origFrontY + rawDy) / 0.5) * 0.5));
       const sc = getActiveScenario(this._state);
       if (sc.curtain_front_y !== nextY) {
         sc.curtain_front_y = nextY;
         this._state.curtain.front_return_y = nextY;
-        this.onChange();
+        this.onChange({ skipInspector: true });
+      }
+      return;
+    }
+
+    if (this.dragState.type === "curtain_back_y") {
+      const rawDy = pt.y - this.dragState.startPt.y;
+      const sc = getActiveScenario(this._state);
+      const curFront = sc.curtain_front_y ?? this._state.curtain.front_return_y ?? 100;
+      const nextBackY = Math.max(0, Math.min(curFront - 24, Math.round((this.dragState.origBackY + rawDy) / 0.5) * 0.5));
+      if (sc.curtain_back_y !== nextBackY) {
+        sc.curtain_back_y = nextBackY;
+        this.onChange({ skipInspector: true });
+      }
+      return;
+    }
+
+    if (this.dragState.type === "curtain_xy") {
+      const rawDx = pt.x - this.dragState.startPt.x;
+      const rawDy = pt.y - this.dragState.startPt.y;
+      const nextX = Math.max(12, Math.min(room.back_wall_width - 12, Math.round((this.dragState.origTrackX + rawDx) / 0.5) * 0.5));
+      const nextY = Math.max(28, Math.min(room.depth_to_cutoff + 20, Math.round((this.dragState.origFrontY + rawDy) / 0.5) * 0.5));
+      const sc = getActiveScenario(this._state);
+      if (sc.curtain_track_x !== nextX || sc.curtain_front_y !== nextY) {
+        sc.curtain_track_x = nextX;
+        sc.curtain_front_y = nextY;
+        this._state.curtain.front_return_y = nextY;
+        this.onChange({ skipInspector: true });
       }
       return;
     }
@@ -305,11 +353,17 @@ export class Planner2D {
     if (moved) this.onChange();
   }
 
-  _onPointerUp() {
+  _onPointerUp(e) {
+    const wasDragging = !!this.dragState;
     const hadGuides = this.snapGuides.length > 0;
     this.dragState = null;
     this.snapGuides = [];
-    if (hadGuides && this._state && this._lastAudit) {
+    if (e?.pointerId !== undefined) {
+      try { this.svg.releasePointerCapture?.(e.pointerId); } catch {}
+    }
+    if (wasDragging) {
+      this.onChange();
+    } else if (hadGuides && this._state && this._lastAudit) {
       this.render(this._state, this._lastAudit);
     }
   }
@@ -375,9 +429,15 @@ export class Planner2D {
     this.svg.appendChild(rect(0, room.depth_to_cutoff, room.back_wall_width, 32, { fill: "#ece6dc" }));
     this.svg.appendChild(rect(0, 0, room.back_wall_width, room.depth_to_cutoff + 32, { fill: "url(#floorGrid)" }));
 
-    const nZoneX = cs.side === "left" ? 0 : cs.trackX;
-    const nZoneW = cs.side === "left" ? cs.trackX : room.back_wall_width - cs.trackX;
-    this.svg.appendChild(rect(nZoneX, 0, nZoneW, cs.frontY, { fill: "#d8e5dc", "fill-opacity": "0.7" }));
+    if (cs.side === "straight") {
+      this.svg.appendChild(rect(0, 0, room.back_wall_width, cs.frontY, { fill: "#d8e5dc", "fill-opacity": "0.55" }));
+    } else if (cs.side === "window_u") {
+      this.svg.appendChild(rect(0, cs.backY, cs.trackX, cs.frontY - cs.backY, { fill: "#d8e5dc", "fill-opacity": "0.7" }));
+    } else {
+      const nZoneX = cs.side === "left" ? 0 : cs.trackX;
+      const nZoneW = cs.side === "left" ? cs.trackX : room.back_wall_width - cs.trackX;
+      this.svg.appendChild(rect(nZoneX, 0, nZoneW, cs.frontY, { fill: "#d8e5dc", "fill-opacity": "0.7" }));
+    }
 
     this.svg.appendChild(txt(34, room.depth_to_cutoff + 28, "KITCHEN / DINING BOUNDARY (MAX +6\" INTRUSION)", {
       fill: "#857d73", "font-size": 3.1, "font-weight": 700, "letter-spacing": 0.45
@@ -572,57 +632,36 @@ export class Planner2D {
     tvG.appendChild(txt(pillX, pillY + 0.95, `TV ${armExt}" · ${swivelDeg}°`, { fill: "#ffffff", "font-size": 2.35, "font-weight": 700, "text-anchor": "middle" }));
     this.svg.appendChild(tvG);
 
-    // 9. Curved L-Shaped Ceiling Curtain Track + Draggable X & Y Handles
-    const r = cs.cornerRadius;
-    const trackPath = cs.side === "left"
-      ? `M ${cs.trackX},0 L ${cs.trackX},${cs.frontY - r} Q ${cs.trackX},${cs.frontY} ${cs.trackX - r},${cs.frontY} L 0,${cs.frontY}`
-      : `M ${cs.trackX},0 L ${cs.trackX},${cs.frontY - r} Q ${cs.trackX},${cs.frontY} ${cs.trackX + r},${cs.frontY} L ${room.back_wall_width},${cs.frontY}`;
-    this.svg.appendChild(el("path", {
-      d: trackPath, fill: "none", stroke: "#9a6b46", "stroke-width": 1.55, "stroke-dasharray": "3 1.8"
-    }));
-
-    const handleYmid = Math.min(cs.frontY - 14, Math.max(18, cs.frontY * 0.48));
-    const handleXG = el("g", { "data-curtain-handle": "track_x", style: "cursor: ew-resize;" });
-    handleXG.appendChild(rect(cs.trackX - 10.5, handleYmid - 3.0, 21, 6.0, { fill: "#9a6b46", stroke: "#ffffff", "stroke-width": 0.75, rx: 3.0 }));
-    handleXG.appendChild(txt(cs.trackX, handleYmid + 0.95, `x=${round1(cs.trackX)}"`, { fill: "#ffffff", "font-size": 2.3, "font-weight": 700, "text-anchor": "middle" }));
-    this.svg.appendChild(handleXG);
-
-    const handleX = cs.side === "left" ? cs.trackX * 0.5 : cs.trackX + (room.back_wall_width - cs.trackX) * 0.48;
-    const handleG = el("g", { "data-curtain-handle": "front_y", style: "cursor: ns-resize;" });
-    handleG.appendChild(rect(handleX - 14.5, cs.frontY - 3.0, 29, 6.0, { fill: "#9a6b46", stroke: "#ffffff", "stroke-width": 0.75, rx: 3.0 }));
-    handleG.appendChild(txt(handleX, cs.frontY + 0.95, `Curtain y=${round1(cs.frontY)}"`, { fill: "#ffffff", "font-size": 2.3, "font-weight": 700, "text-anchor": "middle" }));
-    this.svg.appendChild(handleG);
-
-    // 10. Concealed Ceiling Sprinklers
+    // 9. Concealed Ceiling Sprinklers (pointer-events: none so they never block drags)
     if (this.layers.sprinklers) {
       for (const sp of room.sprinklers || []) {
-        const spG = el("g");
+        const spG = el("g", { style: "pointer-events:none;" });
         spG.appendChild(el("circle", { cx: sp.x, cy: sp.y, r: 2.8, fill: "rgba(180, 50, 40, 0.10)", stroke: "#b43228", "stroke-width": 0.55 }));
         spG.appendChild(el("circle", { cx: sp.x, cy: sp.y, r: 0.9, fill: "#b43228" }));
         this.svg.appendChild(spG);
       }
     }
 
-    // 11. Painter's Tape Coordinates
+    // 10. Painter's Tape Coordinates
     if (this.layers.tapeGrid) {
       for (const item of scenario.furniture) {
         if (!item.visible) continue;
         this.svg.appendChild(txt(item.x + 1, item.y + 3.2, `(${round1(item.x)},${round1(item.y)})`, {
-          fill: "#2c5f9e", "font-size": 2.2, "font-family": "monospace", "font-weight": 700
+          fill: "#2c5f9e", "font-size": 2.2, "font-family": "monospace", "font-weight": 700, style: "pointer-events:none;"
         }));
       }
     }
 
-    // 12. Magnetic Smart-Snap Guides (when actively dragging!)
+    // 11. Magnetic Smart-Snap Guides (when actively dragging!)
     for (const guide of this.snapGuides) {
       if (guide.axis === "x") {
-        this.svg.appendChild(el("line", { x1: guide.val, y1: -8, x2: guide.val, y2: room.depth_to_cutoff + 28, stroke: "#c47d3b", "stroke-width": 0.7, "stroke-dasharray": "2.5 1.5" }));
+        this.svg.appendChild(el("line", { x1: guide.val, y1: -8, x2: guide.val, y2: room.depth_to_cutoff + 28, stroke: "#c47d3b", "stroke-width": 0.7, "stroke-dasharray": "2.5 1.5", style: "pointer-events:none;" }));
       } else {
-        this.svg.appendChild(el("line", { x1: -8, y1: guide.val, x2: room.back_wall_width + 8, y2: guide.val, stroke: "#c47d3b", "stroke-width": 0.7, "stroke-dasharray": "2.5 1.5" }));
+        this.svg.appendChild(el("line", { x1: -8, y1: guide.val, x2: room.back_wall_width + 8, y2: guide.val, stroke: "#c47d3b", "stroke-width": 0.7, "stroke-dasharray": "2.5 1.5", style: "pointer-events:none;" }));
       }
     }
 
-    // 13. Clean Architectural Dimension Callouts
+    // 12. Clean Architectural Dimension Callouts (pointer-events: none)
     if (this.layers.clearances) {
       this._drawDimLine(0, -10.5, room.back_wall_width, -10.5, `${room.back_wall_width}" (12' 2")`, "neutral");
       this._drawDimLine(-14, 0, -14, room.depth_to_cutoff, `${room.depth_to_cutoff}"`, "neutral", true);
@@ -642,13 +681,84 @@ export class Planner2D {
       }
     }
 
+    // 13. TOP LAYER: Relocatable Ceiling Curtain Track (Back-Right / By Window Left / Window U-Nook / Straight Across)
+    const r = Math.min(cs.cornerRadius, Math.max(2, (cs.frontY - (cs.backY || 0)) * 0.35));
+    const isCurtainSel = this.selectedId === "__curtain__";
+    const endX = (cs.side === "left" || cs.side === "window_u") ? 0 : room.back_wall_width;
+    let trackPath;
+    if (cs.side === "straight") {
+      trackPath = `M 0,${cs.frontY} L ${room.back_wall_width},${cs.frontY}`;
+    } else if (cs.side === "window_u") {
+      trackPath = `M 0,${cs.backY} L ${cs.trackX - r},${cs.backY} Q ${cs.trackX},${cs.backY} ${cs.trackX},${cs.backY + r} L ${cs.trackX},${cs.frontY - r} Q ${cs.trackX},${cs.frontY} ${cs.trackX - r},${cs.frontY} L 0,${cs.frontY}`;
+    } else if (cs.side === "left") {
+      trackPath = `M ${cs.trackX},0 L ${cs.trackX},${cs.frontY - r} Q ${cs.trackX},${cs.frontY} ${cs.trackX - r},${cs.frontY} L 0,${cs.frontY}`;
+    } else {
+      trackPath = `M ${cs.trackX},0 L ${cs.trackX},${cs.frontY - r} Q ${cs.trackX},${cs.frontY} ${cs.trackX + r},${cs.frontY} L ${room.back_wall_width},${cs.frontY}`;
+    }
+    this.svg.appendChild(el("path", {
+      d: trackPath, fill: "none",
+      stroke: isCurtainSel ? "#7a5131" : "#9a6b46",
+      "stroke-width": isCurtainSel ? 2.2 : 1.7,
+      "stroke-dasharray": "3 1.8",
+      style: "pointer-events:none;"
+    }));
+
+    if (cs.side !== "straight") {
+      // Wide invisible grab rail along vertical curtain leg (drag left/right anywhere on line!)
+      const yTop = cs.side === "window_u" ? cs.backY : 0;
+      const hitVert = el("g", { "data-curtain-handle": "track_x", style: "cursor: ew-resize;" });
+      hitVert.appendChild(el("line", { x1: cs.trackX, y1: yTop, x2: cs.trackX, y2: cs.frontY, stroke: "transparent", "stroke-width": 10 }));
+      const handleYmid = yTop + (cs.frontY - yTop) * 0.48;
+      hitVert.appendChild(rect(cs.trackX - 13, handleYmid - 3.4, 26, 6.8, { fill: "#9a6b46", stroke: "#ffffff", "stroke-width": 0.85, rx: 3.4 }));
+      hitVert.appendChild(txt(cs.trackX, handleYmid + 1.0, `↔ x=${round1(cs.trackX)}"`, { fill: "#ffffff", "font-size": 2.35, "font-weight": 700, "text-anchor": "middle" }));
+      this.svg.appendChild(hitVert);
+    }
+
+    if (cs.side === "window_u") {
+      // Draggable Top Return leg for Window U-Nook
+      const hitTop = el("g", { "data-curtain-handle": "back_y", style: "cursor: ns-resize;" });
+      hitTop.appendChild(el("line", { x1: 0, y1: cs.backY, x2: cs.trackX, y2: cs.backY, stroke: "transparent", "stroke-width": 10 }));
+      const topX = cs.trackX * 0.5;
+      hitTop.appendChild(rect(topX - 13, cs.backY - 3.4, 26, 6.8, { fill: "#9a6b46", stroke: "#ffffff", "stroke-width": 0.85, rx: 3.4 }));
+      hitTop.appendChild(txt(topX, cs.backY + 1.0, `↕ Top y=${round1(cs.backY)}"`, { fill: "#ffffff", "font-size": 2.3, "font-weight": 700, "text-anchor": "middle" }));
+      this.svg.appendChild(hitTop);
+    }
+
+    // Wide invisible grab rail along horizontal front return leg (drag up/down anywhere on line!)
+    const hitHoriz = el("g", { "data-curtain-handle": "front_y", style: "cursor: ns-resize;" });
+    const hStartX = cs.side === "straight" ? 0 : cs.trackX;
+    hitHoriz.appendChild(el("line", { x1: hStartX, y1: cs.frontY, x2: endX, y2: cs.frontY, stroke: "transparent", "stroke-width": 10 }));
+    const handleX = cs.side === "straight"
+      ? room.back_wall_width * 0.5
+      : (cs.side === "left" || cs.side === "window_u") ? cs.trackX * 0.5 : cs.trackX + (room.back_wall_width - cs.trackX) * 0.48;
+    hitHoriz.appendChild(rect(handleX - 16.5, cs.frontY - 3.4, 33, 6.8, { fill: "#9a6b46", stroke: "#ffffff", "stroke-width": 0.85, rx: 3.4 }));
+    hitHoriz.appendChild(txt(handleX, cs.frontY + 1.0, `↕ Curtain y=${round1(cs.frontY)}"`, { fill: "#ffffff", "font-size": 2.35, "font-weight": 700, "text-anchor": "middle" }));
+    this.svg.appendChild(hitHoriz);
+
+    if (cs.side !== "straight") {
+      // Free-form 2D Corner Handle (grab corner to move BOTH X and Y simultaneously!)
+      const hitCorner = el("g", { "data-curtain-handle": "corner_xy", style: "cursor: move;" });
+      hitCorner.appendChild(el("circle", { cx: cs.trackX, cy: cs.frontY, r: 5.2, fill: "transparent" }));
+      hitCorner.appendChild(el("circle", { cx: cs.trackX, cy: cs.frontY, r: 3.3, fill: "#7a5131", stroke: "#ffffff", "stroke-width": 0.9 }));
+      hitCorner.appendChild(txt(cs.trackX, cs.frontY + 0.95, "✥", { fill: "#ffffff", "font-size": 2.8, "font-weight": 700, "text-anchor": "middle" }));
+      this.svg.appendChild(hitCorner);
+
+      // 1-Click On-Canvas Relocate Pill ("⇄ Window" or "⇄ Right") right above the vertical handle!
+      const flipY = Math.max(9, (cs.side === "window_u" ? cs.backY : 0) + 12);
+      const flipG = el("g", { "data-curtain-flip-2d": "1", style: "cursor: pointer;" });
+      const flipLbl = (cs.side === "left" || cs.side === "window_u") ? "⇄ Right Wall" : "⇄ To Window";
+      flipG.appendChild(rect(cs.trackX - 14.5, flipY - 3.0, 29, 6.0, { fill: "#181614", stroke: "#ffffff", "stroke-width": 0.75, rx: 3.0 }));
+      flipG.appendChild(txt(cs.trackX, flipY + 0.95, flipLbl, { fill: "#f6e7d4", "font-size": 2.25, "font-weight": 700, "text-anchor": "middle" }));
+      this.svg.appendChild(flipG);
+    }
+
     if (this.playerPose) this.updatePlayerMarker(this.playerPose);
   }
 
   _drawDimLine(x1, y1, x2, y2, label, status = "neutral", vertical = false) {
     const colorMap = { pass: "#466e56", tight: "#b36d12", conflict: "#b43228", neutral: "#5c564e" };
     const color = colorMap[status] || colorMap.neutral;
-    const g = el("g");
+    const g = el("g", { style: "pointer-events:none;" });
     const attrs = { x1, y1, x2, y2, stroke: color, "stroke-width": 0.65 };
     if (status !== "neutral") {
       attrs["marker-start"] = `url(#arr-${status})`;

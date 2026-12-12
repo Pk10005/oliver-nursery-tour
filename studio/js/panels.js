@@ -46,7 +46,7 @@ export function renderInspector({
 }) {
   if (activeTab === "audit") {
     container.innerHTML = buildAuditHTML(state, audit, selectedId);
-    wireAuditEvents(container, state, selectedId, onStateMutate);
+    wireAuditEvents(container, state, audit, selectedId, onStateMutate);
   } else if (activeTab === "style") {
     container.innerHTML = buildStyleHTML(state);
     wireStyleEvents(container, state, onStateMutate);
@@ -94,7 +94,37 @@ function buildAuditHTML(state, audit, selectedId) {
     }
   }
 
-  if (sel) {
+  if (selectedId === "__curtain__") {
+    const cs = audit.curtainSpec;
+    const zoneNames = { right: "Back-Right", left: "By Window (Left)", window_u: "Window U-Nook", straight: "Wall-to-Wall" };
+    html += `
+      <div class="section-title">Selected · Ceiling Curtain Track</div>
+      <div class="card card-accent">
+        <div class="metric-row" style="margin-bottom:8px;">
+          <span class="mono-subtle">${zoneNames[cs.side] || cs.side} · x=${cs.trackX}" · y=${cs.frontY}"</span>
+          <span class="pill neutral">${state.curtain.open_pct}% open</span>
+        </div>
+        <div class="micro-label">Relocate Curtain Anywhere in Room</div>
+        <div class="btn-row" style="margin-bottom:8px;">
+          <button class="btn small ${cs.side === "right" ? "primary" : ""}" data-curtain-zone="right">Back-Right</button>
+          <button class="btn small ${cs.side === "left" ? "primary" : ""}" data-curtain-zone="left">By Window</button>
+          <button class="btn small ${cs.side === "window_u" ? "primary" : ""}" data-curtain-zone="window_u">Window U-Nook</button>
+          <button class="btn small ${cs.side === "straight" ? "primary" : ""}" data-curtain-zone="straight">Full Straight</button>
+        </div>
+        <div class="btn-row" style="margin-bottom:7px;">
+          <button class="btn small" data-curtain-nudge="-2,0">← 2" Left</button>
+          <button class="btn small" data-curtain-nudge="2,0">→ 2" Right</button>
+          <button class="btn small" data-curtain-nudge="0,-2">↑ 2" Back</button>
+          <button class="btn small" data-curtain-nudge="0,2">↓ 2" Front</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn small" data-curtain-hug-sel>Auto-Hug KALLAX</button>
+          <button class="btn small" data-curtain-open-toggle>${state.curtain.open_pct > 40 ? "Close" : "Open"}</button>
+        </div>
+        <div class="metric-meta" style="margin-top:7px;">Drag anywhere along the brown dashed curtain track, grab its corner (✥), or click <strong>⇄ To Window</strong> right on the 2D plan.</div>
+      </div>
+    `;
+  } else if (sel) {
     html += `
       <div class="section-title">Selected · ${sel.label}</div>
       <div class="card">
@@ -172,7 +202,7 @@ function buildAuditHTML(state, audit, selectedId) {
   return html;
 }
 
-function wireAuditEvents(container, state, selectedId, onStateMutate) {
+function wireAuditEvents(container, state, audit, selectedId, onStateMutate) {
   const scenario = getActiveScenario(state);
   const f = getFurnitureMap(scenario);
 
@@ -224,6 +254,56 @@ function wireAuditEvents(container, state, selectedId, onStateMutate) {
       }
       onStateMutate();
     });
+  });
+
+  container.querySelectorAll("[data-curtain-nudge]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const [dx, dy] = btn.getAttribute("data-curtain-nudge").split(",").map(Number);
+      const cs = audit.curtainSpec;
+      if (dx !== 0) {
+        scenario.curtain_track_x = Math.max(12, Math.min(state.room.back_wall_width - 12, cs.trackX + dx));
+      }
+      if (dy !== 0) {
+        const nextY = Math.max(28, Math.min(state.room.depth_to_cutoff + 20, cs.frontY + dy));
+        scenario.curtain_front_y = nextY;
+        state.curtain.front_return_y = nextY;
+      }
+      onStateMutate();
+    });
+  });
+
+  container.querySelectorAll("[data-curtain-zone]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const z = btn.getAttribute("data-curtain-zone");
+      scenario.curtain_side = z;
+      if (z === "left") {
+        scenario.curtain_track_x = 56;
+      } else if (z === "window_u") {
+        scenario.curtain_track_x = 56;
+        scenario.curtain_back_y = scenario.curtain_back_y ?? 16;
+        scenario.curtain_front_y = Math.max(scenario.curtain_back_y + 36, scenario.curtain_front_y || 96);
+      } else if (z === "right") {
+        delete scenario.curtain_track_x;
+      }
+      onStateMutate();
+    });
+  });
+
+  container.querySelector("[data-curtain-flip]")?.addEventListener("click", () => {
+    const nextSide = audit.curtainSpec.side === "right" ? "left" : "right";
+    scenario.curtain_side = nextSide;
+    delete scenario.curtain_track_x;
+    onStateMutate();
+  });
+
+  container.querySelector("[data-curtain-hug-sel]")?.addEventListener("click", () => {
+    delete scenario.curtain_track_x;
+    onStateMutate();
+  });
+
+  container.querySelector("[data-curtain-open-toggle]")?.addEventListener("click", () => {
+    state.curtain.open_pct = state.curtain.open_pct > 40 ? 0 : 85;
+    onStateMutate();
   });
 
   container.querySelectorAll("[data-toggle-coffee]").forEach((btn) => {
@@ -531,13 +611,15 @@ function buildCurtainTvHTML(state, audit) {
     </div>
 
     <div class="card">
-      <div class="micro-label">Nursery Curtain Side &amp; Presets</div>
+      <div class="micro-label">Relocate Curtain Zone &amp; Presets</div>
       <div class="btn-row" style="margin-bottom:8px;">
-        <button class="btn small ${cs.side === "right" ? "primary" : ""}" data-curtain-side="right">Right Wall</button>
-        <button class="btn small ${cs.side === "left" ? "primary" : ""}" data-curtain-side="left">Left Window</button>
-        <button class="btn small" data-curtain-hug>Auto-Hug KALLAX</button>
+        <button class="btn small ${cs.side === "right" ? "primary" : ""}" data-curtain-side="right">Back-Right</button>
+        <button class="btn small ${cs.side === "left" ? "primary" : ""}" data-curtain-side="left">By Window</button>
+        <button class="btn small ${cs.side === "window_u" ? "primary" : ""}" data-curtain-side="window_u">Window U-Nook</button>
+        <button class="btn small ${cs.side === "straight" ? "primary" : ""}" data-curtain-side="straight">Full Straight</button>
       </div>
       <div class="btn-row" style="margin-bottom:10px;">
+        <button class="btn small" data-curtain-hug>Auto-Hug KALLAX</button>
         <button class="btn small ${cs.frontY >= 104 ? "primary" : ""}" data-curtain-preset="110">Extend y=110"</button>
         <button class="btn small ${cs.frontY < 80 ? "primary" : ""}" data-curtain-preset="73.5">Short y=73.5"</button>
       </div>
@@ -545,11 +627,18 @@ function buildCurtainTvHTML(state, audit) {
         <label>Curtain Openness <small>${state.curtain.open_pct}% open</small></label>
         <input type="range" min="0" max="100" value="${state.curtain.open_pct}" data-curtain="open_pct" />
 
-        <label>Vertical Track X <small>${cs.trackX}" from left</small></label>
-        <input type="range" min="18" max="128" step="0.5" value="${cs.trackX}" data-curtain="track_x" />
+        ${cs.side !== "straight" ? `
+          <label>Vertical Track X <small>${cs.trackX}" from left</small></label>
+          <input type="range" min="12" max="134" step="0.5" value="${cs.trackX}" data-curtain="track_x" />
+        ` : ""}
+
+        ${cs.side === "window_u" ? `
+          <label>Window Top Start Y <small>${cs.backY}" from back</small></label>
+          <input type="range" min="0" max="76" step="0.5" value="${cs.backY}" data-curtain="back_y" />
+        ` : ""}
 
         <label>Front Return Y <small>${cs.frontY}" from back</small></label>
-        <input type="range" min="38" max="120" step="0.5" value="${cs.frontY}" data-curtain="front_y" />
+        <input type="range" min="28" max="130" step="0.5" value="${cs.frontY}" data-curtain="front_y" />
 
         <label>Sprinkler Mesh Header <small>NFPA 13 clearance</small></label>
         <select data-curtain="mesh_header_in">
@@ -602,7 +691,15 @@ function wireCurtainTvEvents(container, state, onStateMutate) {
       const side = btn.getAttribute("data-curtain-side");
       const sc = getActiveScenario(state);
       sc.curtain_side = side;
-      sc.curtain_track_x = side === "left" ? 54 : 93.875;
+      if (side === "left") {
+        sc.curtain_track_x = 56;
+      } else if (side === "window_u") {
+        sc.curtain_track_x = 56;
+        sc.curtain_back_y = sc.curtain_back_y ?? 16;
+        sc.curtain_front_y = Math.max(sc.curtain_back_y + 36, sc.curtain_front_y || 96);
+      } else if (side === "right") {
+        delete sc.curtain_track_x;
+      }
       onStateMutate();
     });
   });
@@ -622,26 +719,41 @@ function wireCurtainTvEvents(container, state, onStateMutate) {
   });
 
   container.querySelectorAll("[data-curtain]").forEach((el) => {
-    const evt = el.type === "range" ? "input" : "change";
-    el.addEventListener(evt, () => {
+    const applyCurtainVal = (skipInspector) => {
       const k = el.getAttribute("data-curtain");
       const val = parseFloat(el.value);
       if (k === "front_y") {
         getActiveScenario(state).curtain_front_y = val;
         state.curtain.front_return_y = val;
+      } else if (k === "back_y") {
+        getActiveScenario(state).curtain_back_y = val;
       } else if (k === "track_x") {
         getActiveScenario(state).curtain_track_x = val;
       } else {
         state.curtain[k] = val;
       }
-      onStateMutate();
-    });
+      // Update inline numeric readout immediately while keeping slider alive during drag!
+      const lblSmall = el.previousElementSibling?.querySelector("small");
+      if (lblSmall) {
+        if (k === "open_pct") lblSmall.textContent = `${val}% open`;
+        else if (k === "track_x") lblSmall.textContent = `${val}" from left`;
+        else if (k === "back_y") lblSmall.textContent = `${val}" from back`;
+        else if (k === "front_y") lblSmall.textContent = `${val}" from back`;
+      }
+      onStateMutate(skipInspector ? { skipInspector: true } : undefined);
+    };
+    if (el.type === "range") {
+      el.addEventListener("input", () => applyCurtainVal(true));
+      el.addEventListener("change", () => applyCurtainVal(false));
+    } else {
+      el.addEventListener("change", () => applyCurtainVal(false));
+    }
   });
 
   container.querySelectorAll("[data-tv-wall]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.tv.wall = btn.getAttribute("data-tv-wall");
-      state.tv.x_center = state.tv.wall === "back" ? 38 : 54;
+      state.tv.x_center = state.tv.wall === "back" ? 43 : 54;
       state.tv.arm_extension_in = 5;
       state.tv.swivel_angle_deg = 0;
       onStateMutate();
@@ -659,11 +771,26 @@ function wireCurtainTvEvents(container, state, onStateMutate) {
   });
 
   container.querySelectorAll("[data-tv]").forEach((el) => {
-    const evt = el.type === "range" ? "input" : "change";
-    el.addEventListener(evt, () => {
-      state.tv[el.getAttribute("data-tv")] = parseFloat(el.value);
-      onStateMutate();
-    });
+    const applyTvVal = (skipInspector) => {
+      const k = el.getAttribute("data-tv");
+      const val = parseFloat(el.value);
+      state.tv[k] = val;
+      if (k === "x_center") getActiveScenario(state).tv_x_center = val;
+      const lblSmall = el.previousElementSibling?.querySelector("small");
+      if (lblSmall) {
+        if (k === "x_center") lblSmall.textContent = `${val}"`;
+        else if (k === "arm_extension_in") lblSmall.textContent = `${val}" (3"–28")`;
+        else if (k === "swivel_angle_deg") lblSmall.textContent = `${val}°`;
+        else if (k === "mount_center_z") lblSmall.textContent = `${val}" center`;
+      }
+      onStateMutate(skipInspector ? { skipInspector: true } : undefined);
+    };
+    if (el.type === "range") {
+      el.addEventListener("input", () => applyTvVal(true));
+      el.addEventListener("change", () => applyTvVal(false));
+    } else {
+      el.addEventListener("change", () => applyTvVal(false));
+    }
   });
 }
 
