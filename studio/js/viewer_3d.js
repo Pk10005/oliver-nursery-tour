@@ -593,8 +593,8 @@ export class Viewer3D {
     if (f.babyletto && f.babyletto.visible) {
       this.nurseryLight.position.set(
         f.babyletto.x + f.babyletto.size_x / 2,
-        (f.babyletto.height || 34) + 12,
-        f.babyletto.y + f.babyletto.size_y * 0.72
+        (f.babyletto.height || 34) + 18,
+        f.babyletto.y + f.babyletto.size_y * 0.78
       );
     } else if (f.crib && f.crib.visible) {
       this.nurseryLight.position.set(f.crib.x + f.crib.size_x / 2, 74, f.crib.y + f.crib.size_y / 2);
@@ -1275,36 +1275,73 @@ export class Viewer3D {
       inner.add(leg);
     }
 
-    // Contoured Changing Pad (Keekaroo-style sculpted curved bolsters!) + Swaddle Stack + Cordless Baby Monitor
-    const padZ = oz + localD * 0.38;
-    this._addRoundedBox(inner, 0, h + 1.0, padZ, Math.min(15, localW - 2), 1.8, Math.min(24, localD * 0.56), 0.7, padMat, true);
-    this._addRoundedBox(inner, -Math.min(6.2, localW * 0.34), h + 2.1, padZ, 2.2, 2.2, Math.min(22, localD * 0.52), 0.9, padMat, true);
-    this._addRoundedBox(inner, Math.min(6.2, localW * 0.34), h + 2.1, padZ, 2.2, 2.2, Math.min(22, localD * 0.52), 0.9, padMat, true);
-    this._addRoundedBox(inner, 0, h + 1.0, oz + localD * 0.82, 10, 2.0, 10, 0.6, swaddleMat, true);
-    // Warm Alabaster Mushroom/Dome Nursery Nightlight (casts soft safe amber glow in Evening mode!)
-    const isEve = this.lightingMode === "evening";
-    const nlBaseMat = new THREE.MeshStandardMaterial({ color: 0xe8dfd2, roughness: 0.4 });
-    const nlDomeMat = new THREE.MeshStandardMaterial({
-      color: 0xfff5e4,
-      emissive: 0xffc675,
-      emissiveIntensity: isEve ? 1.55 : this.lightingMode === "golden" ? 0.65 : 0.18,
-      roughness: 0.35
-    });
-    const nlZ = oz + localD * 0.78;
-    const nlStem = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.5, 4.4, 18), nlBaseMat);
-    nlStem.position.set(1.8, h + 2.2, nlZ);
-    nlStem.castShadow = true;
-    inner.add(nlStem);
-    const nlDome = new THREE.Mesh(new THREE.SphereGeometry(3.4, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), nlDomeMat);
-    nlDome.position.set(1.8, h + 3.6, nlZ);
-    inner.add(nlDome);
+    // Contoured Changing Pad (Keekaroo-style sculpted bolsters on back half of 48.25" dresser top)
+    const padZ = oz + localD * 0.30;
+    this._addRoundedBox(inner, 0, h + 1.0, padZ, Math.min(15.5, localW - 2.5), 1.8, Math.min(24, localD * 0.50), 0.7, padMat, true);
+    this._addRoundedBox(inner, -Math.min(6.4, localW * 0.34), h + 2.1, padZ, 2.2, 2.2, Math.min(22, localD * 0.46), 0.9, padMat, true);
+    this._addRoundedBox(inner, Math.min(6.4, localW * 0.34), h + 2.1, padZ, 2.2, 2.2, Math.min(22, localD * 0.46), 0.9, padMat, true);
 
-    // Minimal sleek cordless baby monitor puck
-    const mon = new THREE.Mesh(new THREE.SphereGeometry(1.5, 16, 14), monitorMat);
-    mon.position.set(ox + 3.2, h + 1.5, oz + localD * 0.88);
+    // Paul's Actual Open-Ribbed Brushed-Gold Orb Table Lamp (4 intersecting brushed-gold ribbon hoops + tapered cream shade!)
+    const isEve = this.lightingMode === "evening";
+    const goldOrbMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd4ae58,
+      roughness: 0.25,
+      metalness: 0.88,
+      clearcoat: 0.22
+    });
+    const orbShadeMat = new THREE.MeshStandardMaterial({
+      color: 0xfbf4e3,
+      emissive: 0xffcd7a,
+      emissiveIntensity: isEve ? 1.50 : this.lightingMode === "golden" ? 0.72 : 0.30,
+      roughness: 0.90,
+      side: THREE.DoubleSide
+    });
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfff5db });
+    const lampZ = oz + localD * 0.79;
+    const lampX = 0.5;
+
+    // Circular brushed-gold foot resting on dresser
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.1, 0.9, 24), goldOrbMat);
+    foot.position.set(lampX, h + 0.45, lampZ);
+    foot.castShadow = true;
+    inner.add(foot);
+
+    // Sculptural open-caged gold sphere built from 4 intersecting flat ribbon hoops (exact match to photo!)
+    const orbCenterY = h + 6.0;
+    const ringGeo = new THREE.TorusGeometry(5.1, 0.55, 10, 40);
+    ringGeo.scale(1.0, 1.04, 0.28); // flat metallic ribbon cross-section
+    for (let i = 0; i < 4; i++) {
+      const hoop = new THREE.Mesh(ringGeo, goldOrbMat);
+      hoop.position.set(lampX, orbCenterY, lampZ);
+      hoop.rotation.y = (i * Math.PI) / 4;
+      hoop.castShadow = true;
+      inner.add(hoop);
+    }
+
+    // Gold collar & socket stem rising from top of the open orb
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 1.1, 18), goldOrbMat);
+    collar.position.set(lampX, h + 11.4, lampZ);
+    inner.add(collar);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 2.2, 14), goldOrbMat);
+    stem.position.set(lampX, h + 12.8, lampZ);
+    inner.add(stem);
+
+    // Glowing inner bulb + classic slightly tapered warm cream linen shade
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(1.35, 14, 12), bulbMat);
+    bulb.position.set(lampX, h + 15.6, lampZ);
+    inner.add(bulb);
+
+    const orbShade = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 7.6, 8.8, 36, 1, true), orbShadeMat);
+    orbShade.position.set(lampX, h + 16.6, lampZ);
+    orbShade.castShadow = true;
+    inner.add(orbShade);
+
+    // Minimal sleek cordless baby monitor puck tucked cleanly between changing pad & lamp
+    const mon = new THREE.Mesh(new THREE.SphereGeometry(1.45, 16, 14), monitorMat);
+    mon.position.set(ox + 3.2, h + 1.45, oz + localD * 0.60);
     inner.add(mon);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.62, 14), lensMat);
-    lens.position.set(ox + 1.65, h + 1.7, oz + localD * 0.88);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.58, 14), lensMat);
+    lens.position.set(ox + 1.72, h + 1.65, oz + localD * 0.60);
     lens.rotation.y = -Math.PI / 2;
     inner.add(lens);
 
