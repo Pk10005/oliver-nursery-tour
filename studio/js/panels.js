@@ -105,9 +105,20 @@ function buildAuditHTML(state, audit, selectedId) {
           <button class="btn small" data-nudge="0,1">↓ Kitchen</button>
           <button class="btn small" data-nudge="-1,0">← Window</button>
           <button class="btn small" data-nudge="1,0">→ Right</button>
-          ${sel.group !== "sectional" ? `<button class="btn small" data-rotate-sel>↻ Rotate 90°</button>` : ""}
+          <button class="btn small" data-rotate-sel>↻ Rotate 90°</button>
           ${sel.id === "coffee_table" ? `<button class="btn small" data-toggle-coffee>${sel.visible ? "Hide Table" : "Show Table"}</button>` : ""}
         </div>
+        ${sel.group === "sectional" ? `
+          <div style="margin-top:8px; padding-top:7px; border-top:1px solid var(--bg-subtle);">
+            <div style="font-size:10px; font-weight:700; color:var(--ink-muted); margin-bottom:4px;">SNAP FULL 106" SECTIONAL CLEANLY TO WALL:</div>
+            <div style="display:flex; gap:4px; flex-wrap:wrap;">
+              <button class="btn small" data-sofa-snap="left">Left Window</button>
+              <button class="btn small" data-sofa-snap="back">Back Wall</button>
+              <button class="btn small" data-sofa-snap="right">Right Wall</button>
+              <button class="btn small" data-sofa-snap="kitchen">Face TV (Kitchen)</button>
+            </div>
+          </div>
+        ` : ""}
         <div class="metric-meta" style="margin-top:6px;">${sel.notes || ""}</div>
       </div>
     `;
@@ -184,13 +195,36 @@ function wireAuditEvents(container, state, selectedId, onStateMutate) {
   const rotBtn = container.querySelector("[data-rotate-sel]");
   if (rotBtn && selectedId && f[selectedId]) {
     rotBtn.addEventListener("click", () => {
-      const item = f[selectedId];
-      const tmp = item.size_x;
-      item.size_x = item.size_y;
-      item.size_y = tmp;
-      onStateMutate();
+      if (window._rotateSelectedFurniture) {
+        window._rotateSelectedFurniture();
+      }
     });
   }
+
+  // 1-click clean wall-snaps for the full rigid 106" West Elm Urban Sectional (zero unrealistic splits!)
+  container.querySelectorAll("[data-sofa-snap]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const wall = btn.getAttribute("data-sofa-snap");
+      const reg = f.sofa_regular;
+      const ch = f.sofa_chaise;
+      if (!reg || !ch) return;
+      const W = state.room.back_wall_width;
+      if (wall === "left") {
+        Object.assign(reg, { x: 0, y: 2, size_x: 39, size_y: 66.5, rot_steps: 0 });
+        Object.assign(ch, { x: 0, y: 68.5, size_x: 62.5, size_y: 39.5, rot_steps: 0 });
+      } else if (wall === "back") {
+        Object.assign(ch, { x: 0, y: 0, size_x: 39.5, size_y: 62.5, rot_steps: 1 });
+        Object.assign(reg, { x: 39.5, y: 0, size_x: 66.5, size_y: 39, rot_steps: 1 });
+      } else if (wall === "right") {
+        Object.assign(ch, { x: W - 62.5, y: 2, size_x: 62.5, size_y: 39.5, rot_steps: 2 });
+        Object.assign(reg, { x: W - 39, y: 41.5, size_x: 39, size_y: 66.5, rot_steps: 2 });
+      } else if (wall === "kitchen") {
+        Object.assign(reg, { x: 0, y: 71, size_x: 66.5, size_y: 39, rot_steps: 3 });
+        Object.assign(ch, { x: 66.5, y: 47.5, size_x: 39.5, size_y: 62.5, rot_steps: 3 });
+      }
+      onStateMutate();
+    });
+  });
 
   container.querySelectorAll("[data-toggle-coffee]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -471,17 +505,25 @@ function buildCurtainTvHTML(state, audit) {
     </div>
 
     <div class="card">
-      <div style="font-size:11px; font-weight:700; color:var(--ink-muted); margin-bottom:6px;">QUICK ENCLOSURE PRESETS (OR DRAG ↕ BAR IN 2D!)</div>
+      <div style="font-size:11px; font-weight:700; color:var(--ink-muted); margin-bottom:6px;">NURSERY CURTAIN SIDE &amp; POSITION (OR DRAG ↔ / ↕ IN 2D!)</div>
+      <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
+        <button class="btn small ${cs.side === "right" ? "primary" : ""}" data-curtain-side="right">Right Wall Nursery</button>
+        <button class="btn small ${cs.side === "left" ? "primary" : ""}" data-curtain-side="left">Left Window Nursery</button>
+        <button class="btn small" data-curtain-hug>Auto-Hug KALLAX</button>
+      </div>
       <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap;">
-        <button class="btn small ${cs.frontY >= 104 ? "primary" : ""}" data-curtain-preset="110">Babyletto Inside (y=110")</button>
-        <button class="btn small ${cs.frontY < 80 ? "primary" : ""}" data-curtain-preset="73.5">Crib-Only (y=73.5")</button>
+        <button class="btn small ${cs.frontY >= 104 ? "primary" : ""}" data-curtain-preset="110">Extend to y=110"</button>
+        <button class="btn small ${cs.frontY < 80 ? "primary" : ""}" data-curtain-preset="73.5">Short Track (y=73.5")</button>
       </div>
       <div class="field-grid">
         <label>Curtain Openness <small>Animates live in 3D</small></label>
         <input type="range" min="0" max="100" value="${state.curtain.open_pct}" data-curtain="open_pct" />
 
-        <label>Front Return Y (in) <small>Slide past 108–110" for Babyletto inside</small></label>
-        <input type="range" min="54" max="120" step="0.5" value="${cs.frontY}" data-curtain="front_y" />
+        <label>Vertical Track X (in) <small>Current: ${cs.trackX}" from left window wall</small></label>
+        <input type="range" min="18" max="128" step="0.5" value="${cs.trackX}" data-curtain="track_x" />
+
+        <label>Front Return Y (in) <small>Current: ${cs.frontY}" from back wall</small></label>
+        <input type="range" min="38" max="120" step="0.5" value="${cs.frontY}" data-curtain="front_y" />
 
         <label>Breathable Mesh Header <small>0" standard • 18" NYC sprinkler safe</small></label>
         <select data-curtain="mesh_header_in">
@@ -526,6 +568,23 @@ function buildCurtainTvHTML(state, audit) {
 }
 
 function wireCurtainTvEvents(container, state, onStateMutate) {
+  container.querySelectorAll("[data-curtain-side]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const side = btn.getAttribute("data-curtain-side");
+      const sc = getActiveScenario(state);
+      sc.curtain_side = side;
+      // Place track sensibly on the chosen side if moving sides
+      sc.curtain_track_x = side === "left" ? 54 : 93.875;
+      onStateMutate();
+    });
+  });
+
+  container.querySelector("[data-curtain-hug]")?.addEventListener("click", () => {
+    const sc = getActiveScenario(state);
+    delete sc.curtain_track_x;
+    onStateMutate();
+  });
+
   container.querySelectorAll("[data-curtain-preset]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const val = parseFloat(btn.getAttribute("data-curtain-preset"));
@@ -543,6 +602,8 @@ function wireCurtainTvEvents(container, state, onStateMutate) {
       if (k === "front_y") {
         getActiveScenario(state).curtain_front_y = val;
         state.curtain.front_return_y = val;
+      } else if (k === "track_x") {
+        getActiveScenario(state).curtain_track_x = val;
       } else {
         state.curtain[k] = val;
       }

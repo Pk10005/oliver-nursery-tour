@@ -916,30 +916,39 @@ export class Viewer3D {
 
     const cols = variant === "kallax_3x4" ? 3 : variant === "kallax_4x4" ? 4 : 5;
     const rows = variant === "kallax_3x4" ? 4 : cols;
+    const rotSteps = ((item.rot_steps || 0) % 4 + 4) % 4;
+    const isSwapped = rotSteps % 2 === 1;
+    const localW = isSwapped ? item.size_y : item.size_x;
+    const localD = isSwapped ? item.size_x : item.size_y;
+
     const outer = 1.65;
     const div = 0.65;
-    const innerW = (item.size_y - outer * 2 - div * (cols - 1)) / cols;
+    const innerW = (localD - outer * 2 - div * (cols - 1)) / cols;
     const innerH = (item.height - outer * 2 - div * (rows - 1)) / rows;
 
     const g = new THREE.Group();
     this._addContactShadow(g, item.x + item.size_x / 2, item.y + item.size_y / 2, item.size_x + 7, item.size_y + 7, 0.36);
 
-    // Crisp outer frame
-    this._addRoundedBox(g, item.x + item.size_x / 2, outer / 2, item.y + item.size_y / 2, item.size_x, outer, item.size_y, 0.25, whiteMat, true);
-    this._addRoundedBox(g, item.x + item.size_x / 2, item.height - outer / 2, item.y + item.size_y / 2, item.size_x, outer, item.size_y, 0.25, whiteMat, true);
-    this._addRoundedBox(g, item.x + item.size_x / 2, item.height / 2, item.y + outer / 2, item.size_x, item.height, outer, 0.25, whiteMat, true);
-    this._addRoundedBox(g, item.x + item.size_x / 2, item.height / 2, item.y + item.size_y - outer / 2, item.size_x, item.height, outer, 0.25, whiteMat, true);
+    const inner = new THREE.Group();
+    inner.position.set(item.x + item.size_x / 2, 0, item.y + item.size_y / 2);
+    inner.rotation.y = -rotSteps * (Math.PI / 2);
+    const ox = -localW / 2;
+    const oz = -localD / 2;
+
+    this._addRoundedBox(inner, 0, outer / 2, 0, localW, outer, localD, 0.25, whiteMat, true);
+    this._addRoundedBox(inner, 0, item.height - outer / 2, 0, localW, outer, localD, 0.25, whiteMat, true);
+    this._addRoundedBox(inner, 0, item.height / 2, oz + outer / 2, localW, item.height, outer, 0.25, whiteMat, true);
+    this._addRoundedBox(inner, 0, item.height / 2, oz + localD - outer / 2, localW, item.height, outer, 0.25, whiteMat, true);
 
     for (let r = 1; r < rows; r++) {
       const yPos = outer + r * innerH + (r - 0.5) * div;
-      this._addBox(g, item.x + item.size_x / 2, yPos, item.y + item.size_y / 2, item.size_x - 0.15, div, item.size_y - outer * 2, whiteMat, true);
+      this._addBox(inner, 0, yPos, 0, localW - 0.15, div, localD - outer * 2, whiteMat, true);
     }
     for (let c = 1; c < cols; c++) {
-      const zPos = item.y + outer + c * innerW + (c - 0.5) * div;
-      this._addBox(g, item.x + item.size_x / 2, item.height / 2, zPos, item.size_x - 0.15, item.height - outer * 2, div, whiteMat, true);
+      const zPos = oz + outer + c * innerW + (c - 0.5) * div;
+      this._addBox(inner, 0, item.height / 2, zPos, localW - 0.15, item.height - outer * 2, div, whiteMat, true);
     }
 
-    // Safe, refined editorial decor materials for open upper cubes
     const ceramicCream = new THREE.MeshStandardMaterial({ color: 0xece5da, roughness: 0.4 });
     const warmOak = new THREE.MeshStandardMaterial({ color: 0xc2996b, roughness: 0.5 });
     const bookSage = new THREE.MeshStandardMaterial({ color: 0x748578, roughness: 0.8 });
@@ -950,47 +959,44 @@ export class Viewer3D {
       for (let c = 0; c < cols; c++) {
         const type = kallaxConfig.cubbies[r * 5 + c] || "open";
         const cy = item.height - outer - (r + 0.5) * innerH - r * div;
-        const cz = item.y + outer + (c + 0.5) * innerW + c * div;
-        const cx = item.x + item.size_x / 2;
+        const cz = oz + outer + (c + 0.5) * innerW + c * div;
 
         if (type === "drawers_2") {
-          this._addBox(g, cx, cy, cz, item.size_x - 1.2, innerH - 0.5, innerW - 0.5, innerMat, true);
-          this._addRoundedBox(g, item.x + 0.45, cy + innerH * 0.24, cz, 0.8, innerH * 0.44, innerW - 0.8, 0.15, whiteMat);
-          this._addRoundedBox(g, item.x + 0.45, cy - innerH * 0.24, cz, 0.8, innerH * 0.44, innerW - 0.8, 0.15, whiteMat);
-          this._addRoundedBox(g, item.x - 0.15, cy + innerH * 0.24, cz, 0.6, 0.65, 3.2, 0.2, knobMat);
-          this._addRoundedBox(g, item.x - 0.15, cy - innerH * 0.24, cz, 0.6, 0.65, 3.2, 0.2, knobMat);
+          this._addBox(inner, 0, cy, cz, localW - 1.2, innerH - 0.5, innerW - 0.5, innerMat, true);
+          this._addRoundedBox(inner, ox + 0.45, cy + innerH * 0.24, cz, 0.8, innerH * 0.44, innerW - 0.8, 0.15, whiteMat);
+          this._addRoundedBox(inner, ox + 0.45, cy - innerH * 0.24, cz, 0.8, innerH * 0.44, innerW - 0.8, 0.15, whiteMat);
+          this._addRoundedBox(inner, ox - 0.15, cy + innerH * 0.24, cz, 0.6, 0.65, 3.2, 0.2, knobMat);
+          this._addRoundedBox(inner, ox - 0.15, cy - innerH * 0.24, cz, 0.6, 0.65, 3.2, 0.2, knobMat);
         } else if (type === "door") {
-          this._addBox(g, cx, cy, cz, item.size_x - 1.2, innerH - 0.5, innerW - 0.5, innerMat, true);
-          this._addRoundedBox(g, item.x + 0.45, cy, cz, 0.8, innerH - 0.8, innerW - 0.8, 0.15, whiteMat);
-          this._addRoundedBox(g, item.x - 0.15, cy, cz + innerW * 0.34, 0.6, 3.4, 0.65, 0.2, knobMat);
+          this._addBox(inner, 0, cy, cz, localW - 1.2, innerH - 0.5, innerW - 0.5, innerMat, true);
+          this._addRoundedBox(inner, ox + 0.45, cy, cz, 0.8, innerH - 0.8, innerW - 0.8, 0.15, whiteMat);
+          this._addRoundedBox(inner, ox - 0.15, cy, cz + innerW * 0.34, 0.6, 3.4, 0.65, 0.2, knobMat);
         } else if (type === "basket") {
-          this._addRoundedBox(g, cx, cy - 0.35, cz, item.size_x - 1.5, innerH - 1.3, innerW - 1.1, 0.6, basketMat, true);
-          // Handle slot on living-room face
-          this._addRoundedBox(g, item.x + 0.65, cy + innerH * 0.22, cz, 0.4, 1.3, 3.8, 0.4, cutoutMat);
+          this._addRoundedBox(inner, 0, cy - 0.35, cz, localW - 1.5, innerH - 1.3, innerW - 1.1, 0.6, basketMat, true);
+          this._addRoundedBox(inner, ox + 0.65, cy + innerH * 0.22, cz, 0.4, 1.3, 3.8, 0.4, cutoutMat);
         } else {
-          // Restrained safe styling on selected open upper cubes (strictly ZERO hanging plants!)
           const floorY = cy - innerH / 2;
           if (r === 1 && c === 1) {
-            this._addBox(g, cx - 1, floorY + 3.8, cz - 1.8, 7.2, 7.6, 1.4, bookSage, true);
-            this._addBox(g, cx - 1, floorY + 3.4, cz - 0.2, 6.8, 6.8, 1.3, bookSand, true);
-            this._addBox(g, cx - 1, floorY + 3.1, cz + 1.3, 6.6, 6.2, 1.2, bookCharcoal, true);
+            this._addBox(inner, -1, floorY + 3.8, cz - 1.8, 7.2, 7.6, 1.4, bookSage, true);
+            this._addBox(inner, -1, floorY + 3.4, cz - 0.2, 6.8, 6.8, 1.3, bookSand, true);
+            this._addBox(inner, -1, floorY + 3.1, cz + 1.3, 6.6, 6.2, 1.2, bookCharcoal, true);
           } else if (r === 0 && c === 2) {
             const vase = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.6, 6.8, 18), ceramicCream);
-            vase.position.set(cx - 1.2, floorY + 3.4, cz);
+            vase.position.set(-1.2, floorY + 3.4, cz);
             vase.castShadow = true;
-            g.add(vase);
+            inner.add(vase);
           } else if (r === 1 && c === 3) {
-            // Horizontal art book stack + warm oak sphere
-            this._addBox(g, cx - 1, floorY + 0.7, cz, 7.8, 1.3, 9.2, bookSand, true);
-            this._addBox(g, cx - 1, floorY + 1.9, cz, 7.0, 1.1, 8.2, ceramicCream, true);
+            this._addBox(inner, -1, floorY + 0.7, cz, 7.8, 1.3, 9.2, bookSand, true);
+            this._addBox(inner, -1, floorY + 1.9, cz, 7.0, 1.1, 8.2, ceramicCream, true);
             const orb = new THREE.Mesh(new THREE.SphereGeometry(1.8, 16, 14), warmOak);
-            orb.position.set(cx - 1, floorY + 4.2, cz);
+            orb.position.set(-1, floorY + 4.2, cz);
             orb.castShadow = true;
-            g.add(orb);
+            inner.add(orb);
           }
         }
       }
     }
+    g.add(inner);
     this.sceneGroup.add(g);
   }
 
@@ -1060,37 +1066,44 @@ export class Viewer3D {
 
     this._addContactShadow(g, item.x + item.size_x / 2, item.y + item.size_y / 2, item.size_x + 7, item.size_y + 7, 0.34);
 
-    // Main dresser body
-    this._addRoundedBox(g, item.x + item.size_x / 2, 4.5 + (h - 4.5) / 2, item.y + item.size_y / 2, item.size_x, h - 4.5, item.size_y, 0.4, whiteMat, true);
+    const rotSteps = ((item.rot_steps || 0) % 4 + 4) % 4;
+    const isSwapped = rotSteps % 2 === 1;
+    const localW = isSwapped ? item.size_y : item.size_x;
+    const localD = isSwapped ? item.size_x : item.size_y;
+    const inner = new THREE.Group();
+    inner.position.set(item.x + item.size_x / 2, 0, item.y + item.size_y / 2);
+    inner.rotation.y = -rotSteps * (Math.PI / 2);
+    const ox = -localW / 2;
+    const oz = -localD / 2;
 
-    // 6 drawers (2 cols x 3 rows) with recessed black cutout pulls facing left (-x)
-    const dw = (item.size_y - 3.2) / 2;
+    this._addRoundedBox(inner, 0, 4.5 + (h - 4.5) / 2, 0, localW, h - 4.5, localD, 0.4, whiteMat, true);
+
+    const dw = (localD - 3.2) / 2;
     const dh = (h - 7.5) / 3;
     for (let r = 0; r < 3; r++) {
       for (let c = 0; c < 2; c++) {
         const dy = 6.0 + (r + 0.5) * dh;
-        const dz = item.y + 1.6 + (c + 0.5) * dw;
-        this._addRoundedBox(g, item.x - 0.35, dy, dz, 0.75, dh - 1.1, dw - 1.1, 0.18, whiteMat);
-        this._addRoundedBox(g, item.x - 0.72, dy + dh * 0.25, dz, 0.3, 1.35, 5.6, 0.25, pullMat);
+        const dz = oz + 1.6 + (c + 0.5) * dw;
+        this._addRoundedBox(inner, ox - 0.35, dy, dz, 0.75, dh - 1.1, dw - 1.1, 0.18, whiteMat);
+        this._addRoundedBox(inner, ox - 0.72, dy + dh * 0.25, dz, 0.3, 1.35, 5.6, 0.25, pullMat);
       }
     }
 
-    // Splayed tapered mid-century legs
     const legGeo = new THREE.CylinderGeometry(0.95, 0.55, 5.0, 12);
     for (const [lx, lz, rz] of [
-      [item.x + 2.5, item.y + 2.5, 0.14],
-      [item.x + item.size_x - 2.5, item.y + 2.5, -0.14],
-      [item.x + 2.5, item.y + item.size_y - 2.5, 0.14],
-      [item.x + item.size_x - 2.5, item.y + item.size_y - 2.5, -0.14]
+      [ox + 2.5, oz + 2.5, 0.14],
+      [ox + localW - 2.5, oz + 2.5, -0.14],
+      [ox + 2.5, oz + localD - 2.5, 0.14],
+      [ox + localW - 2.5, oz + localD - 2.5, -0.14]
     ]) {
       const leg = new THREE.Mesh(legGeo, legOak);
       leg.position.set(lx, 2.3, lz);
       leg.rotation.z = rz;
-      g.add(leg);
+      inner.add(leg);
     }
 
-    // Neatly folded safe muslin swaddle blanket stack on top
-    this._addRoundedBox(g, item.x + item.size_x / 2, h + 1.1, item.y + item.size_y * 0.35, 11, 2.1, 14, 0.7, linenFold, true);
+    this._addRoundedBox(inner, 0, h + 1.1, oz + localD * 0.35, 11, 2.1, 14, 0.7, linenFold, true);
+    g.add(inner);
     this.sceneGroup.add(g);
   }
 
@@ -1102,40 +1115,48 @@ export class Viewer3D {
 
     this._addContactShadow(g, item.x + item.size_x / 2, item.y + item.size_y / 2, item.size_x + 8, item.size_y + 8, 0.42);
 
-    // Base body + sculpted overhanging crown top
-    this._addRoundedBox(g, item.x + item.size_x / 2, 2.2 + (h - 3.8) / 2, item.y + item.size_y / 2, item.size_x - 1.2, h - 3.8, item.size_y - 0.8, 0.35, blackMat, true);
-    this._addRoundedBox(g, item.x + item.size_x / 2, h - 0.8, item.y + item.size_y / 2, item.size_x + 1.2, 1.6, item.size_y + 1.2, 0.35, blackMat, true);
+    const rotSteps = ((item.rot_steps || 0) % 4 + 4) % 4;
+    const isSwapped = rotSteps % 2 === 1;
+    const localW = isSwapped ? item.size_y : item.size_x;
+    const localD = isSwapped ? item.size_x : item.size_y;
+    const inner = new THREE.Group();
+    inner.position.set(item.x + item.size_x / 2, 0, item.y + item.size_y / 2);
+    inner.rotation.y = -rotSteps * (Math.PI / 2);
+    const ox = -localW / 2;
+    const oz = -localD / 2;
 
-    // 4 corner plinth feet
-    for (const lx of [item.x + 1.6, item.x + item.size_x - 1.6]) {
-      for (const lz of [item.y + 1.6, item.y + item.size_y - 1.6]) {
-        this._addBox(g, lx, 1.2, lz, 2.2, 2.4, 2.2, blackMat);
+    this._addRoundedBox(inner, 0, 2.2 + (h - 3.8) / 2, 0, localW - 1.2, h - 3.8, localD - 0.8, 0.35, blackMat, true);
+    this._addRoundedBox(inner, 0, h - 0.8, 0, localW + 1.2, 1.6, localD + 1.2, 0.35, blackMat, true);
+
+    for (const lx of [ox + 1.6, ox + localW - 1.6]) {
+      for (const lz of [oz + 1.6, oz + localD - 1.6]) {
+        this._addBox(inner, lx, 1.2, lz, 2.2, 2.4, 2.2, blackMat);
       }
     }
 
-    // 4 small top drawers + 4 wide lower drawers facing kitchen (+z)
-    const frontZ = item.y + item.size_y;
-    const topW = (item.size_x - 5.2) / 4;
+    const frontZ = oz + localD;
+    const topW = (localW - 5.2) / 4;
     for (let i = 0; i < 4; i++) {
-      const dx = item.x + 2.6 + (i + 0.5) * topW;
-      this._addRoundedBox(g, dx, h - 6.6, frontZ, topW - 1.0, 6.8, 0.8, 0.18, blackMat);
+      const dx = ox + 2.6 + (i + 0.5) * topW;
+      this._addRoundedBox(inner, dx, h - 6.6, frontZ, topW - 1.0, 6.8, 0.8, 0.18, blackMat);
       const knob = new THREE.Mesh(new THREE.SphereGeometry(0.7, 14, 14), knobMat);
       knob.position.set(dx, h - 6.6, frontZ + 0.8);
-      g.add(knob);
+      inner.add(knob);
     }
-    const wideW = (item.size_x - 4.2) / 2;
+    const wideW = (localW - 4.2) / 2;
     for (let r = 0; r < 2; r++) {
       for (let c = 0; c < 2; c++) {
-        const dx = item.x + 2.1 + (c + 0.5) * wideW;
+        const dx = ox + 2.1 + (c + 0.5) * wideW;
         const dy = 10.2 + r * 11.4;
-        this._addRoundedBox(g, dx, dy, frontZ, wideW - 1.2, 10.1, 0.8, 0.18, blackMat);
-        for (const ox of [-wideW * 0.25, wideW * 0.25]) {
+        this._addRoundedBox(inner, dx, dy, frontZ, wideW - 1.2, 10.1, 0.8, 0.18, blackMat);
+        for (const oxK of [-wideW * 0.25, wideW * 0.25]) {
           const knob = new THREE.Mesh(new THREE.SphereGeometry(0.7, 14, 14), knobMat);
-          knob.position.set(dx + ox, dy, frontZ + 0.8);
-          g.add(knob);
+          knob.position.set(dx + oxK, dy, frontZ + 0.8);
+          inner.add(knob);
         }
       }
     }
+    g.add(inner);
     this.sceneGroup.add(g);
   }
 
@@ -1296,11 +1317,25 @@ export class Viewer3D {
     const W = state.room.back_wall_width;
     const pts = [];
     for (let i = 0; i <= 18; i++) pts.push(new THREE.Vector3(cs.trackX, trackY, (cs.frontY - r) * (i / 18)));
-    for (let i = 1; i <= 12; i++) {
-      const a = Math.PI - (Math.PI / 2) * (i / 12);
-      pts.push(new THREE.Vector3(cs.trackX + r + Math.cos(a) * r, trackY, cs.frontY - r + Math.sin(a) * r));
+    if (cs.side === "left") {
+      // Curves 90° LEFT toward window wall (x=0)!
+      for (let i = 1; i <= 12; i++) {
+        const a = (Math.PI / 2) * (i / 12);
+        pts.push(new THREE.Vector3(cs.trackX - r + Math.cos(a) * r, trackY, cs.frontY - r + Math.sin(a) * r));
+      }
+      for (let i = 1; i <= 16; i++) {
+        pts.push(new THREE.Vector3((cs.trackX - r) * (1 - i / 16), trackY, cs.frontY));
+      }
+    } else {
+      // Curves 90° RIGHT toward right wall (x=146)!
+      for (let i = 1; i <= 12; i++) {
+        const a = Math.PI - (Math.PI / 2) * (i / 12);
+        pts.push(new THREE.Vector3(cs.trackX + r + Math.cos(a) * r, trackY, cs.frontY - r + Math.sin(a) * r));
+      }
+      for (let i = 1; i <= 16; i++) {
+        pts.push(new THREE.Vector3(cs.trackX + r + (W - (cs.trackX + r)) * (i / 16), trackY, cs.frontY));
+      }
     }
-    for (let i = 1; i <= 16; i++) pts.push(new THREE.Vector3(cs.trackX + r + (W - (cs.trackX + r)) * (i / 16), trackY, cs.frontY));
 
     const curve = new THREE.CatmullRomCurve3(pts);
     this.curtainGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 72, 0.62, 10, false), trackMat));

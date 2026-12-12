@@ -82,6 +82,7 @@ function rotateSelectedFurniture() {
     const tmp = item.size_x;
     item.size_x = item.size_y;
     item.size_y = tmp;
+    item.rot_steps = ((item.rot_steps || 0) + 1) % 4;
     item.x = Math.max(0, Math.min(room.back_wall_width - item.size_x, item.x));
     item.y = Math.max(0, Math.min(room.depth_to_cutoff + 24 - item.size_y, item.y));
     const sideCycle = { left: "top", top: "right", right: "bottom", bottom: "left" };
@@ -89,6 +90,25 @@ function rotateSelectedFurniture() {
     showToast(`Rotated ${item.label} 90°`);
   }
   updateAll();
+}
+window._rotateSelectedFurniture = rotateSelectedFurniture;
+
+function populateScenarioDropdown() {
+  const scenarioSelect = document.getElementById("scenario-select");
+  if (!scenarioSelect || !state) return;
+  scenarioSelect.innerHTML = "";
+  for (const [id, sc] of Object.entries(state.scenarios)) {
+    const opt = document.createElement("option");
+    opt.value = id;
+    opt.textContent = sc.name;
+    if (id === state.meta.active_scenario) opt.selected = true;
+    scenarioSelect.appendChild(opt);
+  }
+}
+
+function persistLocalQuietly() {
+  if (!state) return;
+  try { localStorage.setItem("oliver_nursery_state_v1", JSON.stringify(state)); } catch {}
 }
 
 async function loadStateAndRenders() {
@@ -144,20 +164,63 @@ async function init() {
   initialStateSnapshot = JSON.stringify(state);
 
   const scenarioSelect = document.getElementById("scenario-select");
-  scenarioSelect.innerHTML = "";
-  for (const [id, sc] of Object.entries(state.scenarios)) {
-    const opt = document.createElement("option");
-    opt.value = id;
-    opt.textContent = sc.name;
-    if (id === state.meta.active_scenario) opt.selected = true;
-    scenarioSelect.appendChild(opt);
-  }
+  populateScenarioDropdown();
   scenarioSelect.addEventListener("change", () => {
     state.meta.active_scenario = scenarioSelect.value;
     selectedId = null;
     if (viewer3D) viewer3D.player.pinchAlert = null;
     document.getElementById("pinch-hud")?.classList.remove("show");
+    persistLocalQuietly();
     updateAll();
+  });
+
+  // Scenario Manager: + New (Duplicate) / ✎ Rename / 🗑 Delete
+  document.getElementById("btn-sc-new")?.addEventListener("click", () => {
+    const cur = getActiveScenario(state);
+    const name = window.prompt("Name for your new layout scenario:", `${cur.name} (Custom)`);
+    if (!name || !name.trim()) return;
+    pushUndo();
+    const newId = "custom_" + Date.now();
+    const cloned = JSON.parse(JSON.stringify(cur));
+    cloned.name = name.trim();
+    cloned.description = "Custom layout created in Studio.";
+    state.scenarios[newId] = cloned;
+    state.meta.active_scenario = newId;
+    populateScenarioDropdown();
+    persistLocalQuietly();
+    updateAll();
+    showToast(`Created scenario: ${cloned.name}`);
+  });
+
+  document.getElementById("btn-sc-rename")?.addEventListener("click", () => {
+    const cur = getActiveScenario(state);
+    const name = window.prompt("Rename current scenario:", cur.name);
+    if (!name || !name.trim()) return;
+    pushUndo();
+    cur.name = name.trim();
+    populateScenarioDropdown();
+    persistLocalQuietly();
+    updateAll();
+    showToast(`Renamed to: ${cur.name}`);
+  });
+
+  document.getElementById("btn-sc-delete")?.addEventListener("click", () => {
+    const keys = Object.keys(state.scenarios);
+    if (keys.length <= 1) {
+      showToast("Cannot delete the last remaining scenario");
+      return;
+    }
+    const curId = state.meta.active_scenario;
+    const curName = state.scenarios[curId].name;
+    if (!window.confirm(`Delete scenario "${curName}"?`)) return;
+    pushUndo();
+    delete state.scenarios[curId];
+    state.meta.active_scenario = Object.keys(state.scenarios)[0];
+    selectedId = null;
+    populateScenarioDropdown();
+    persistLocalQuietly();
+    updateAll();
+    showToast(`Deleted "${curName}"`);
   });
 
   planner2D = new Planner2D(
@@ -220,6 +283,7 @@ function updateAll() {
   const cSlider = document.getElementById("curtain-slider-3d");
   if (cSlider) cSlider.value = state.curtain.open_pct;
   window._syncTvSwingLabel?.();
+  if (isStaticHost) persistLocalQuietly();
 
   planner2D.render(state, audit);
   if (viewer3D) viewer3D.renderState(state, audit);
@@ -287,13 +351,15 @@ function wireShowcaseAndLookbook() {
     openLookbook(0);
   });
 
-  // Showcase 1-tap 5x5 vs 4x4 toggle
+  // Showcase 1-tap Next Scenario cycler (cycles through ALL scenarios including your custom ones!)
   document.getElementById("btn-showcase-compare").addEventListener("click", () => {
-    const next = state.meta.active_scenario === "baseline_5x5" ? "zero_pinch_4x4" : "baseline_5x5";
+    const keys = Object.keys(state.scenarios);
+    const idx = keys.indexOf(state.meta.active_scenario);
+    const next = keys[(idx + 1) % keys.length];
     state.meta.active_scenario = next;
-    document.getElementById("scenario-select").value = next;
+    populateScenarioDropdown();
     updateAll();
-    showToast(next === "zero_pinch_4x4" ? "Showing B. Zero-Pinch 4×4 KALLAX" : "Showing A. Baseline 5×5 KALLAX");
+    showToast(`Showing: ${state.scenarios[next].name}`);
   });
 
   // Showcase dock tour button
@@ -382,12 +448,24 @@ function wireToolbar() {
   document.getElementById("btn-hud-restore")?.addEventListener("click", toggleCleanHud);
 
   document.getElementById("btn-2d-rot")?.addEventListener("click", () => rotateSelectedFurniture());
+  document.getElementById("btn-2d-flip-curtain")?.addEventListener("click", () => {
+    pushUndo();
+    const sc = getActiveScenario(state);
+    const nextSide = (sc.curtain_side || "right") === "right" ? "left" : "right";
+    sc.curtain_side = nextSide;
+    sc.curtain_track_x = nextSide === "left" ? 54 : 93.875;
+    persistLocalQuietly();
+    updateAll();
+    showToast(nextSide === "left" ? "Flipped curtains to Left (Window) Wall!" : "Flipped curtains to Right Wall!");
+  });
   document.getElementById("btn-2d-undo")?.addEventListener("click", () => {
     if (!undoStack.length) {
       showToast("Nothing to undo yet");
       return;
     }
     state = JSON.parse(undoStack.pop());
+    populateScenarioDropdown();
+    persistLocalQuietly();
     updateAll();
     showToast("Undid last change");
   });
@@ -396,10 +474,12 @@ function wireToolbar() {
     pushUndo();
     const curSc = state.meta.active_scenario;
     state = JSON.parse(initialStateSnapshot);
-    state.meta.active_scenario = curSc;
+    if (state.scenarios[curSc]) state.meta.active_scenario = curSc;
     selectedId = null;
+    populateScenarioDropdown();
+    persistLocalQuietly();
     updateAll();
-    showToast("Reset layout to scenario defaults");
+    showToast("Reset layout to defaults");
   });
 
   document.addEventListener("fullscreenchange", () => setTimeout(() => viewer3D?.resize(), 80));

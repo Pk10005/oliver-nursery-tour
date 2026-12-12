@@ -27,7 +27,12 @@
       </div>
 
       <div class="topbar-center">
-        <select id="scenario-select" class="scenario-select" title="Switch layout scenario"></select>
+        <div style="display:flex; align-items:center; gap:4px;">
+          <select id="scenario-select" class="scenario-select" title="Switch layout scenario"></select>
+          <button id="btn-sc-new" class="btn small" title="Duplicate current layout as a new custom scenario">+ New</button>
+          <button id="btn-sc-rename" class="btn small" title="Rename current scenario">✎</button>
+          <button id="btn-sc-delete" class="btn small" title="Delete current scenario">🗑</button>
+        </div>
         <div class="segmented" role="group" aria-label="Viewport Mode">
           <button class="active" data-view-mode="split">Split 2D + 3D</button>
           <button data-view-mode="2d">2D Plan</button>
@@ -74,9 +79,10 @@
             </div>
             <!-- On-Canvas 2D Furniture Editor Bar -->
             <div id="editor-2d-bar" class="selected-hud">
-              <span id="editor-2d-label" style="font-weight:650;">Drag any furniture piece or the ↕ Curtain bar — 3D updates live!</span>
+              <span id="editor-2d-label" style="font-weight:650;">Drag furniture, ↔/↕ Curtain track, or ✥ TV — 3D updates live!</span>
               <div class="nudge-btns">
                 <button id="btn-2d-rot" class="btn small" title="Rotate selected furniture or full L-sectional 90°">↻ Rotate 90°</button>
+                <button id="btn-2d-flip-curtain" class="btn small" title="Flip nursery curtains between Right Wall & Left Window Wall">⇄ Flip Curtain</button>
                 <button id="btn-2d-undo" class="btn small" title="Undo last move">↩ Undo</button>
                 <button id="btn-2d-reset" class="btn small" title="Reset scenario to default positions">↺ Reset</button>
               </div>
@@ -111,7 +117,7 @@
               </div>
               <div class="showcase-header-actions">
                 <button id="btn-showcase-lookbook" class="glass-btn accent">📸 Real-Life Lookbook</button>
-                <button id="btn-showcase-compare" class="glass-btn">⇄ Compare 5×5 vs 4×4</button>
+                <button id="btn-showcase-compare" class="glass-btn">⇄ Next Layout</button>
                 <button id="btn-hud-hide" class="glass-btn subtle" title="Hide all overlays (H)">👁 Clean View</button>
                 <button id="btn-fullscreen-top" class="glass-btn subtle" title="True Fullscreen (F)">⛶ Fullscreen</button>
                 <button id="btn-showcase-exit" class="glass-btn subtle">Designer Studio</button>

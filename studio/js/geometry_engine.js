@@ -58,47 +58,63 @@ export function computeCurtainSpec(state) {
   const kallax = f.kallax;
   const crib = f.crib;
 
-  const trackX = kallax && kallax.visible
-    ? kallax.x + kallax.size_x + curtain.offset_from_kallax_right
-    : 93.875;
+  // Support placing the curtained nursery on EITHER the right wall ("right") OR left window wall ("left")!
+  const side = scenario.curtain_side || "right";
 
-  const frontY = scenario.curtain_front_y ?? curtain.front_return_y ?? (kallax ? kallax.y + kallax.size_y + 1.875 : 73.5);
-  const legA = Math.max(24, frontY); // back wall y=0 to corner y=frontY
-  const legB = Math.max(24, room.back_wall_width - trackX); // corner x=trackX to right wall
+  let trackX = scenario.curtain_track_x;
+  if (typeof trackX !== "number" || isNaN(trackX)) {
+    if (kallax && kallax.visible) {
+      trackX = side === "left"
+        ? Math.max(12, kallax.x - (curtain.offset_from_kallax_right || 2.5))
+        : Math.min(room.back_wall_width - 12, kallax.x + kallax.size_x + (curtain.offset_from_kallax_right || 2.5));
+    } else {
+      trackX = side === "left" ? 52 : 93.875;
+    }
+  }
+  trackX = Math.max(12, Math.min(room.back_wall_width - 12, trackX));
+
+  const frontY = scenario.curtain_front_y ?? curtain.front_return_y ?? 110;
+  const legA = Math.max(20, frontY); // back wall y=0 to corner y=frontY
+  const legB = side === "left"
+    ? Math.max(20, trackX) // corner x=trackX to LEFT window wall (x=0)
+    : Math.max(20, room.back_wall_width - trackX); // corner x=trackX to RIGHT wall (x=146)
   const r = curtain.corner_radius || 6;
-  // Centerline length with rounded 90-deg bend: (legA - r) + (legB - r) + (pi/2 * r)
   const totalRun = (legA - r) + (legB - r) + (Math.PI * 0.5 * r);
 
   const fullness = curtain.fullness_multiplier || 1.85;
   const flatFabricWidth = totalRun * fullness;
   const panelCount = flatFabricWidth <= 200 ? 4 : 5;
   const panelWidth = flatFabricWidth / panelCount;
-  const estimatedStackback = Math.round(totalRun * 0.17 * 10) / 10; // ~17% stackback for linen-look
+  const estimatedStackback = Math.round(totalRun * 0.17 * 10) / 10;
 
   const dropLength = Math.max(
     60,
     room.ceiling_height - (curtain.ceiling_clearance_in || 1.25) - (curtain.floor_clearance_in || 0.75)
   );
 
-  // Check distance from curtain track to crib perimeter
+  // Check distance from curtain track to crib perimeter (works for both left and right sides!)
   let cribToTrackX = null;
   let cribToTrackFrontY = null;
   if (crib && crib.visible) {
-    cribToTrackX = crib.x - trackX;
+    cribToTrackX = side === "left"
+      ? trackX - (crib.x + crib.size_x)
+      : crib.x - trackX;
     cribToTrackFrontY = frontY - (crib.y + crib.size_y);
   }
 
   // Check sprinkler proximity to curtain L-track
   const sprinklerAlerts = [];
   for (const sp of room.sprinklers || []) {
-    // Distance to Leg A (segment (trackX, 0) -> (trackX, frontY))
     const dyA = sp.y < 0 ? -sp.y : sp.y > frontY ? sp.y - frontY : 0;
     const distA = Math.hypot(sp.x - trackX, dyA);
-    // Distance to Leg B (segment (trackX, frontY) -> (room.back_wall_width, frontY))
-    const dxB = sp.x < trackX ? trackX - sp.x : sp.x > room.back_wall_width ? sp.x - room.back_wall_width : 0;
+    const minBx = side === "left" ? 0 : trackX;
+    const maxBx = side === "left" ? trackX : room.back_wall_width;
+    const dxB = sp.x < minBx ? minBx - sp.x : sp.x > maxBx ? sp.x - maxBx : 0;
     const distB = Math.hypot(dxB, sp.y - frontY);
     const minDist = Math.min(distA, distB);
-    const insideNursery = sp.x > trackX && sp.y < frontY;
+    const insideNursery = side === "left"
+      ? (sp.x < trackX && sp.y < frontY)
+      : (sp.x > trackX && sp.y < frontY);
     sprinklerAlerts.push({
       id: sp.id,
       label: sp.label,
@@ -109,6 +125,7 @@ export function computeCurtainSpec(state) {
   }
 
   return {
+    side,
     trackX: round2(trackX),
     frontY: round2(frontY),
     legA: round2(legA),

@@ -105,14 +105,16 @@ export class Planner2D {
       return;
     }
 
-    // 2. Check draggable curtain front-return handle!
+    // 2. Check draggable curtain handles (both X vertical track & Y horizontal return!)
     const curtainHandle = e.target.closest("[data-curtain-handle]");
     if (curtainHandle && this._state) {
+      const axis = curtainHandle.getAttribute("data-curtain-handle");
       const pt = this._clientToRoom(e.clientX, e.clientY);
       const sc = getActiveScenario(this._state);
       this.dragState = {
-        type: "curtain_y",
+        type: axis === "track_x" ? "curtain_x" : "curtain_y",
         startPt: pt,
+        origTrackX: this._lastCurtainSpec?.trackX ?? 93.875,
         origFrontY: sc.curtain_front_y ?? this._state.curtain.front_return_y ?? 110
       };
       try { curtainHandle.setPointerCapture?.(e.pointerId); } catch {}
@@ -169,9 +171,20 @@ export class Planner2D {
       return;
     }
 
+    if (this.dragState.type === "curtain_x") {
+      const rawDx = pt.x - this.dragState.startPt.x;
+      const nextX = Math.max(18, Math.min(room.back_wall_width - 18, Math.round((this.dragState.origTrackX + rawDx) / 0.5) * 0.5));
+      const sc = getActiveScenario(this._state);
+      if (sc.curtain_track_x !== nextX) {
+        sc.curtain_track_x = nextX;
+        this.onChange();
+      }
+      return;
+    }
+
     if (this.dragState.type === "curtain_y") {
       const rawDy = pt.y - this.dragState.startPt.y;
-      const nextY = Math.max(52, Math.min(room.depth_to_cutoff + 16, Math.round((this.dragState.origFrontY + rawDy) / 0.5) * 0.5));
+      const nextY = Math.max(38, Math.min(room.depth_to_cutoff + 16, Math.round((this.dragState.origFrontY + rawDy) / 0.5) * 0.5));
       const sc = getActiveScenario(this._state);
       if (sc.curtain_front_y !== nextY) {
         sc.curtain_front_y = nextY;
@@ -181,18 +194,32 @@ export class Planner2D {
       return;
     }
 
+    // RIGID GROUP CLAMPING: clamp the entire L-sectional bounding box together so the 2 sofa pieces NEVER tear apart!
     const rawDx = pt.x - this.dragState.startPt.x;
     const rawDy = pt.y - this.dragState.startPt.y;
-    const dx = Math.round(rawDx / this.snapInches) * this.snapInches;
-    const dy = Math.round(rawDy / this.snapInches) * this.snapInches;
+    let dx = Math.round(rawDx / this.snapInches) * this.snapInches;
+    let dy = Math.round(rawDy / this.snapInches) * this.snapInches;
+
+    const minOrigX = Math.min(...this.dragState.items.map((e) => e.origX));
+    const maxOrigX = Math.max(...this.dragState.items.map((e) => e.origX + e.ref.size_x));
+    const minOrigY = Math.min(...this.dragState.items.map((e) => e.origY));
+    const maxOrigY = Math.max(...this.dragState.items.map((e) => e.origY + e.ref.size_y));
+
+    const minDx = -minOrigX;
+    const maxDx = room.back_wall_width - maxOrigX;
+    const minDy = -minOrigY;
+    const maxDy = (room.depth_to_cutoff + 30) - maxOrigY;
+
+    dx = Math.max(minDx, Math.min(maxDx, dx));
+    dy = Math.max(minDy, Math.min(maxDy, dy));
 
     let moved = false;
     for (const entry of this.dragState.items) {
-      const nextX = Math.max(0, Math.min(room.back_wall_width - entry.ref.size_x, entry.origX + dx));
-      const nextY = Math.max(0, Math.min(room.depth_to_cutoff + 30 - entry.ref.size_y, entry.origY + dy));
+      const nextX = round2(entry.origX + dx);
+      const nextY = round2(entry.origY + dy);
       if (entry.ref.x !== nextX || entry.ref.y !== nextY) {
-        entry.ref.x = round2(nextX);
-        entry.ref.y = round2(nextY);
+        entry.ref.x = nextX;
+        entry.ref.y = nextY;
         moved = true;
       }
     }
@@ -211,6 +238,7 @@ export class Planner2D {
     const scenario = getActiveScenario(state);
     const f = getFurnitureMap(scenario);
     const cs = audit.curtainSpec;
+    this._lastCurtainSpec = cs;
 
     const padL = 22;
     const padT = 22;
@@ -263,8 +291,10 @@ export class Planner2D {
       fill: "url(#floorGrid)",
       stroke: "none"
     }));
-    // Nursery soft sage zone inside curtain
-    this.svg.appendChild(rect(cs.trackX, 0, room.back_wall_width - cs.trackX, cs.frontY, {
+    // Nursery soft sage zone inside curtain (supports BOTH Left/Window side & Right side!)
+    const nZoneX = cs.side === "left" ? 0 : cs.trackX;
+    const nZoneW = cs.side === "left" ? cs.trackX : room.back_wall_width - cs.trackX;
+    this.svg.appendChild(rect(nZoneX, 0, nZoneW, cs.frontY, {
       fill: "#dce7de",
       "fill-opacity": "0.72",
       stroke: "none"
@@ -488,12 +518,12 @@ export class Planner2D {
           }));
         }
       } else if (item.id === "sofa_regular" || item.id === "sofa_chaise") {
-        // Backrest bar along left wall
-        g.appendChild(rect(item.x + 0.6, item.y + 0.6, 8, item.size_y - 1.2, {
-          fill: "#cfc5b4",
-          stroke: "none",
-          rx: 0.8
-        }));
+        // Rotation-aware sofa backrest bar (matches rot_steps 0=left, 1=top, 2=right, 3=bottom!)
+        const rs = ((item.rot_steps || 0) % 4 + 4) % 4;
+        if (rs === 0) g.appendChild(rect(item.x + 0.6, item.y + 0.6, 8, item.size_y - 1.2, { fill: "#cfc5b4", rx: 0.8 }));
+        else if (rs === 1) g.appendChild(rect(item.x + 0.6, item.y + 0.6, item.size_x - 1.2, 8, { fill: "#cfc5b4", rx: 0.8 }));
+        else if (rs === 2) g.appendChild(rect(item.x + item.size_x - 8.6, item.y + 0.6, 8, item.size_y - 1.2, { fill: "#cfc5b4", rx: 0.8 }));
+        else g.appendChild(rect(item.x + 0.6, item.y + item.size_y - 8.6, item.size_x - 1.2, 8, { fill: "#cfc5b4", rx: 0.8 }));
       } else if (item.id === "lamp_table") {
         g.appendChild(el("circle", {
           cx: item.x + item.size_x / 2,
@@ -527,28 +557,49 @@ export class Planner2D {
       this.svg.appendChild(g);
     }
 
-    // 8. Curved L-Shaped Ceiling Curtain Track + Draggable Front Return Handle!
+    // 8. Curved L-Shaped Ceiling Curtain Track (Left OR Right side) + BOTH Draggable X & Y Handles!
     const r = cs.cornerRadius;
-    const trackPath = `M ${cs.trackX},0 L ${cs.trackX},${cs.frontY - r} Q ${cs.trackX},${cs.frontY} ${cs.trackX + r},${cs.frontY} L ${room.back_wall_width},${cs.frontY}`;
+    const trackPath = cs.side === "left"
+      ? `M ${cs.trackX},0 L ${cs.trackX},${cs.frontY - r} Q ${cs.trackX},${cs.frontY} ${cs.trackX - r},${cs.frontY} L 0,${cs.frontY}`
+      : `M ${cs.trackX},0 L ${cs.trackX},${cs.frontY - r} Q ${cs.trackX},${cs.frontY} ${cs.trackX + r},${cs.frontY} L ${room.back_wall_width},${cs.frontY}`;
     this.svg.appendChild(el("path", {
       d: trackPath,
       fill: "none",
       stroke: "#8b5e3c",
-      "stroke-width": 1.5,
+      "stroke-width": 1.6,
       "stroke-dasharray": "3 1.8"
     }));
-    // Draggable handle pill right on the front curtain leg so Paul can drag it past the Babyletto!
-    const handleX = cs.trackX + (room.back_wall_width - cs.trackX) * 0.45;
-    const handleG = el("g", { "data-curtain-handle": "front_y", style: "cursor: ns-resize;" });
-    handleG.appendChild(rect(handleX - 18, cs.frontY - 3.6, 36, 7.2, {
+    // Draggable vertical-leg X handle (slide curtain left/right anywhere across room!)
+    const handleYmid = Math.min(cs.frontY - 14, Math.max(18, cs.frontY * 0.48));
+    const handleXG = el("g", { "data-curtain-handle": "track_x", style: "cursor: ew-resize;" });
+    handleXG.appendChild(rect(cs.trackX - 11, handleYmid - 3.4, 22, 6.8, {
       fill: "#8b5e3c",
       stroke: "#ffffff",
       "stroke-width": 0.8,
-      rx: 3.4
+      rx: 3.2
     }));
-    handleG.appendChild(txt(handleX, cs.frontY + 1.1, `↕ CURTAIN y=${round1(cs.frontY)}"`, {
+    handleXG.appendChild(txt(cs.trackX, handleYmid + 1.0, `↔ x=${round1(cs.trackX)}"`, {
       fill: "#ffffff",
-      "font-size": 2.6,
+      "font-size": 2.4,
+      "font-weight": 700,
+      "text-anchor": "middle"
+    }));
+    this.svg.appendChild(handleXG);
+
+    // Draggable horizontal-leg Y handle (slide curtain front/back!)
+    const handleX = cs.side === "left"
+      ? cs.trackX * 0.5
+      : cs.trackX + (room.back_wall_width - cs.trackX) * 0.48;
+    const handleG = el("g", { "data-curtain-handle": "front_y", style: "cursor: ns-resize;" });
+    handleG.appendChild(rect(handleX - 16, cs.frontY - 3.4, 32, 6.8, {
+      fill: "#8b5e3c",
+      stroke: "#ffffff",
+      "stroke-width": 0.8,
+      rx: 3.2
+    }));
+    handleG.appendChild(txt(handleX, cs.frontY + 1.0, `↕ y=${round1(cs.frontY)}"`, {
+      fill: "#ffffff",
+      "font-size": 2.5,
       "font-weight": 700,
       "text-anchor": "middle"
     }));
