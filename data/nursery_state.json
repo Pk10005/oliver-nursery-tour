@@ -1,0 +1,306 @@
+{
+  "meta": {
+    "project_name": "Oliver's Nursery + Living Room Redesign",
+    "version": "1.0.0",
+    "units": "inches",
+    "updated_at": "2026-12-11",
+    "target_ready_date": "2027-02-01",
+    "active_scenario": "baseline_5x5",
+    "axes": {
+      "origin": "Inside back-left corner (window wall x=0, back wall y=0)",
+      "x": "Left window wall (0) toward right wall (146)",
+      "y": "Back wall (0) toward kitchen/dining boundary (110+)",
+      "z": "Floor (0) toward ceiling"
+    }
+  },
+  "room": {
+    "back_wall_width": 146,
+    "depth_to_cutoff": 110,
+    "cutoff_reference_edge": "living_face",
+    "beam_inward_projection": 12,
+    "beam_length_y": 20,
+    "max_additional_kitchen_intrusion": 6,
+    "right_wall_to_fridge": 110,
+    "ceiling_height": 102,
+    "soffit_drop": 8,
+    "soffit_y_start": 108,
+    "soffit_y_end": 128,
+    "window": {
+      "y_start": 20,
+      "y_end": 78,
+      "sill_height": 28,
+      "top_height": 92,
+      "status": "estimated"
+    },
+    "fridge": {
+      "x": 146,
+      "y": 110,
+      "size_x": 32,
+      "size_y": 32,
+      "height": 70,
+      "door_swing_radius": 28,
+      "status": "estimated"
+    },
+    "sprinklers": [
+      { "id": "sprinkler_left", "x": 58, "y": 54, "label": "Ceiling Sprinkler #1 (Verify)", "status": "estimated" },
+      { "id": "sprinkler_right", "x": 110, "y": 54, "label": "Ceiling Sprinkler #2 (Verify)", "status": "estimated" }
+    ],
+    "survey_status": {
+      "back_wall_width": "confirmed",
+      "depth_to_cutoff": "confirmed_approx",
+      "cutoff_reference_edge": "unconfirmed",
+      "beam_inward_projection": "confirmed",
+      "beam_length_y": "estimated",
+      "right_wall_to_fridge": "estimated",
+      "ceiling_height": "estimated",
+      "soffit_drop": "estimated"
+    }
+  },
+  "tv": {
+    "x_center": 38,
+    "width": 48,
+    "height": 27.5,
+    "mount_center_z": 52,
+    "swivel_angle_deg": 28,
+    "arm_extension_in": 18,
+    "mount_type": "Articulating full-motion wall mount",
+    "status": "estimated"
+  },
+  "curtain": {
+    "track_system": "custom_l_track",
+    "offset_from_kallax_right": 2.5,
+    "front_return_y": 110,
+    "corner_radius": 6,
+    "fullness_multiplier": 1.85,
+    "ceiling_clearance_in": 1.25,
+    "floor_clearance_in": 0.75,
+    "mesh_header_in": 0,
+    "open_pct": 18,
+    "fabric_name": "Warm Oatmeal Linen-Look Room Darkening"
+  },
+  "kallax_config": {
+    "cols": 5,
+    "rows": 5,
+    "variant_id": "kallax_5x5",
+    "cubbies": [
+      "open", "open", "open", "open", "open",
+      "open", "open", "open", "open", "open",
+      "drawers_2", "drawers_2", "door", "drawers_2", "drawers_2",
+      "drawers_2", "drawers_2", "door", "drawers_2", "drawers_2",
+      "basket", "basket", "basket", "basket", "basket"
+    ]
+  },
+  "storage_audit": {
+    "retiring_tv_console_cu_in": 14500,
+    "optional_coffee_table_cu_in": 9200,
+    "newborn_gear_needed_cu_in": 12000,
+    "insert_usable_cu_in": {
+      "open": 1350,
+      "drawers_2": 1480,
+      "door": 1950,
+      "basket": 1680
+    }
+  },
+  "scenarios": {
+    "baseline_5x5": {
+      "name": "A. Baseline (5×5 + Babyletto Inside)",
+      "description": "Full 5×5 KALLAX divider with ceiling curtain track extended to y=110\" so BOTH the crib and white Babyletto sit inside the kids' room.",
+      "kallax_variant": "kallax_5x5",
+      "curtain_front_y": 110,
+      "furniture": [
+        {
+          "id": "sofa_regular",
+          "label": "Urban Sofa",
+          "group": "sectional",
+          "x": 0,
+          "y": 2,
+          "size_x": 39,
+          "size_y": 66.5,
+          "height": 31,
+          "color": "#DFD7C8",
+          "status": "manufacturer",
+          "locked": false,
+          "keep_required": true,
+          "visible": true,
+          "drawer_side": null,
+          "drawer_pullout": 0,
+          "notes": "West Elm Urban 106\" sectional (sofa portion). Back along window wall."
+        },
+        {
+          "id": "sofa_chaise",
+          "label": "Urban Chaise",
+          "group": "sectional",
+          "x": 0,
+          "y": 68.5,
+          "size_x": 62.5,
+          "size_y": 39.5,
+          "height": 31,
+          "color": "#D7CEBD",
+          "status": "manufacturer",
+          "locked": false,
+          "keep_required": true,
+          "visible": true,
+          "drawer_side": null,
+          "drawer_pullout": 0,
+          "notes": "Chaise at near/kitchen end, extending right into living space."
+        },
+        {
+          "id": "kallax",
+          "label": "KALLAX 5×5",
+          "group": "divider",
+          "x": 76,
+          "y": 0,
+          "size_x": 15.375,
+          "size_y": 71.625,
+          "height": 71.625,
+          "color": "#F7F6F2",
+          "status": "manufacturer",
+          "locked": false,
+          "keep_required": false,
+          "visible": true,
+          "drawer_side": "left",
+          "drawer_pullout": 12,
+          "notes": "Candidate white open-backed divider. Must be pro-anchored at end wall + floor/stabilizer."
+        },
+        {
+          "id": "crib",
+          "label": "Oliver's Crib",
+          "group": "nursery",
+          "x": 116,
+          "y": 0,
+          "size_x": 30,
+          "size_y": 50,
+          "height": 36,
+          "color": "#C9A173",
+          "status": "confirmed",
+          "locked": false,
+          "keep_required": true,
+          "visible": true,
+          "drawer_side": null,
+          "drawer_pullout": 0,
+          "notes": "50\"×30\" footprint lengthwise along right wall. Safe-sleep: firm mattress + fitted sheet only."
+        },
+        {
+          "id": "babyletto",
+          "label": "White Babyletto",
+          "group": "nursery",
+          "x": 128,
+          "y": 68,
+          "size_x": 18,
+          "size_y": 42,
+          "height": 34,
+          "color": "#F3F2EE",
+          "status": "estimated",
+          "locked": false,
+          "keep_required": true,
+          "visible": true,
+          "drawer_side": "left",
+          "drawer_pullout": 12,
+          "notes": "Existing 6-drawer white Babyletto. Exact W×D×H & drawer pullout TBD."
+        },
+        {
+          "id": "lamp_table",
+          "label": "Lamp Table",
+          "group": "boundary",
+          "x": 12,
+          "y": 110,
+          "size_x": 30,
+          "size_y": 20,
+          "height": 24,
+          "color": "#B38E68",
+          "status": "estimated",
+          "locked": false,
+          "keep_required": true,
+          "visible": true,
+          "drawer_side": null,
+          "drawer_pullout": 0,
+          "notes": "Starts at inward face of 12\" structural beam. Exact W×D×H TBD."
+        },
+        {
+          "id": "hemnes",
+          "label": "Black HEMNES 8-Drw",
+          "group": "boundary",
+          "x": 42,
+          "y": 110,
+          "size_x": 63,
+          "size_y": 19.625,
+          "height": 37.75,
+          "color": "#262524",
+          "status": "manufacturer",
+          "locked": false,
+          "keep_required": true,
+          "visible": true,
+          "drawer_side": "bottom",
+          "drawer_pullout": 13,
+          "notes": "Existing black-brown 8-drawer HEMNES. Drawers open toward kitchen. Anti-tip restraint required."
+        },
+        {
+          "id": "coffee_table",
+          "label": "Pop-Up Coffee Table",
+          "group": "optional",
+          "x": 46,
+          "y": 10,
+          "size_x": 24,
+          "size_y": 48,
+          "height": 17.4,
+          "color": "#5C4030",
+          "status": "manufacturer",
+          "locked": false,
+          "keep_required": false,
+          "visible": false,
+          "drawer_side": null,
+          "drawer_pullout": 0,
+          "notes": "Optional West Elm 48\"×24\" pop-up table. Hidden in baseline due to tight 13\" total side clearance."
+        }
+      ]
+    },
+    "zero_pinch_4x4": {
+      "name": "B. Zero-Pinch (4×4 + Babyletto Inside)",
+      "description": "Swaps 5×5 for 4×4 KALLAX (57.875\" L) with curtain track extended to y=108\" enclosing Babyletto inside nursery. Eliminates the 13.5\" chaise pinch completely.",
+      "kallax_variant": "kallax_4x4",
+      "curtain_front_y": 108,
+      "furniture": [
+        { "id": "sofa_regular", "label": "Urban Sofa", "group": "sectional", "x": 0, "y": 2, "size_x": 39, "size_y": 66.5, "height": 31, "color": "#DFD7C8", "status": "manufacturer", "locked": false, "keep_required": true, "visible": true, "drawer_side": null, "drawer_pullout": 0, "notes": "West Elm Urban 106\" sectional (sofa portion)." },
+        { "id": "sofa_chaise", "label": "Urban Chaise", "group": "sectional", "x": 0, "y": 68.5, "size_x": 62.5, "size_y": 39.5, "height": 31, "color": "#D7CEBD", "status": "manufacturer", "locked": false, "keep_required": true, "visible": true, "drawer_side": null, "drawer_pullout": 0, "notes": "Chaise at near/kitchen end — zero overlap with 4×4 KALLAX!" },
+        { "id": "kallax", "label": "KALLAX 4×4", "group": "divider", "x": 75, "y": 0, "size_x": 15.375, "size_y": 57.875, "height": 57.875, "color": "#F7F6F2", "status": "manufacturer", "locked": false, "keep_required": false, "visible": true, "drawer_side": "left", "drawer_pullout": 12, "notes": "4×4 KALLAX (16 cubbies, 57.875\" H & L). Zero chaise pinch, better airflow & TV sightline." },
+        { "id": "crib", "label": "Oliver's Crib", "group": "nursery", "x": 116, "y": 0, "size_x": 30, "size_y": 50, "height": 36, "color": "#C9A173", "status": "confirmed", "locked": false, "keep_required": true, "visible": true, "drawer_side": null, "drawer_pullout": 0, "notes": "50\"×30\" footprint; 25.6\" aisle to KALLAX." },
+        { "id": "babyletto", "label": "White Babyletto", "group": "nursery", "x": 128, "y": 64, "size_x": 18, "size_y": 42, "height": 34, "color": "#F3F2EE", "status": "estimated", "locked": false, "keep_required": true, "visible": true, "drawer_side": "left", "drawer_pullout": 12, "notes": "Shifted 4\" toward back wall to ease entry turn." },
+        { "id": "lamp_table", "label": "Lamp Table", "group": "boundary", "x": 12, "y": 110, "size_x": 30, "size_y": 20, "height": 24, "color": "#B38E68", "status": "estimated", "locked": false, "keep_required": true, "visible": true, "drawer_side": null, "drawer_pullout": 0, "notes": "Starts at inward face of 12\" beam." },
+        { "id": "hemnes", "label": "Black HEMNES 8-Drw", "group": "boundary", "x": 42, "y": 110, "size_x": 63, "size_y": 19.625, "height": 37.75, "color": "#262524", "status": "manufacturer", "locked": false, "keep_required": true, "visible": true, "drawer_side": "bottom", "drawer_pullout": 13, "notes": "Boundary divider; drawers face kitchen." },
+        { "id": "coffee_table", "label": "Pop-Up Coffee Table", "group": "optional", "x": 46, "y": 10, "size_x": 24, "size_y": 48, "height": 17.4, "color": "#5C4030", "status": "manufacturer", "locked": false, "keep_required": false, "visible": false, "drawer_side": null, "drawer_pullout": 0, "notes": "Stored/removed." }
+      ]
+    },
+    "wide_entry_5x5": {
+      "name": "C. Wide-Entry 5×5 (Babyletto Inside)",
+      "description": "Keeps full 5×5 KALLAX + encloses Babyletto inside curtains (y=106\"), widening entry to 31\"+ if lamp table is ≤22\" wide.",
+      "kallax_variant": "kallax_5x5",
+      "curtain_front_y": 106,
+      "furniture": [
+        { "id": "sofa_regular", "label": "Urban Sofa", "group": "sectional", "x": 0, "y": 2, "size_x": 39, "size_y": 66.5, "height": 31, "color": "#DFD7C8", "status": "manufacturer", "locked": false, "keep_required": true, "visible": true, "drawer_side": null, "drawer_pullout": 0, "notes": "West Elm Urban 106\" sectional." },
+        { "id": "sofa_chaise", "label": "Urban Chaise", "group": "sectional", "x": 0, "y": 68.5, "size_x": 62.5, "size_y": 39.5, "height": 31, "color": "#D7CEBD", "status": "manufacturer", "locked": false, "keep_required": true, "visible": true, "drawer_side": null, "drawer_pullout": 0, "notes": "Chaise at near/kitchen end." },
+        { "id": "kallax", "label": "KALLAX 5×5", "group": "divider", "x": 75, "y": 0, "size_x": 15.375, "size_y": 71.625, "height": 71.625, "color": "#F7F6F2", "status": "manufacturer", "locked": false, "keep_required": false, "visible": true, "drawer_side": "left", "drawer_pullout": 12, "notes": "Full 5×5 storage shifted 1\" left for 25.6\" crib aisle." },
+        { "id": "crib", "label": "Oliver's Crib", "group": "nursery", "x": 116, "y": 0, "size_x": 30, "size_y": 50, "height": 36, "color": "#C9A173", "status": "confirmed", "locked": false, "keep_required": true, "visible": true, "drawer_side": null, "drawer_pullout": 0, "notes": "50\"×30\" crib." },
+        { "id": "babyletto", "label": "White Babyletto", "group": "nursery", "x": 128, "y": 62, "size_x": 18, "size_y": 42, "height": 34, "color": "#F3F2EE", "status": "estimated", "locked": false, "keep_required": true, "visible": true, "drawer_side": "left", "drawer_pullout": 12, "notes": "Staggered 6\" ahead of y=110 boundary for easier turn." },
+        { "id": "lamp_table", "label": "Lamp Table (22\" Test)", "group": "boundary", "x": 12, "y": 110, "size_x": 22, "size_y": 20, "height": 24, "color": "#B38E68", "status": "estimated", "locked": false, "keep_required": true, "visible": true, "drawer_side": null, "drawer_pullout": 0, "notes": "Tests if actual lamp table is ≤22\" wide (or rotated/swapped)." },
+        { "id": "hemnes", "label": "Black HEMNES 8-Drw", "group": "boundary", "x": 34, "y": 110, "size_x": 63, "size_y": 19.625, "height": 37.75, "color": "#262524", "status": "manufacturer", "locked": false, "keep_required": true, "visible": true, "drawer_side": "bottom", "drawer_pullout": 13, "notes": "Shifted 8\" left, widening entry gap from 23\" to 31\"." },
+        { "id": "coffee_table", "label": "Pop-Up Coffee Table", "group": "optional", "x": 46, "y": 10, "size_x": 24, "size_y": 48, "height": 17.4, "color": "#5C4030", "status": "manufacturer", "locked": false, "keep_required": false, "visible": false, "drawer_side": null, "drawer_pullout": 0, "notes": "Stored/removed." }
+      ]
+    },
+    "coffee_table_test": {
+      "name": "D. Coffee Table Retention Audit",
+      "description": "Includes existing 48\"×24\" West Elm pop-up coffee table to visually demonstrate the 7\"/6\" pinch and blocked KALLAX drawers.",
+      "kallax_variant": "kallax_5x5",
+      "curtain_front_y": 110,
+      "furniture": [
+        { "id": "sofa_regular", "label": "Urban Sofa", "group": "sectional", "x": 0, "y": 2, "size_x": 39, "size_y": 66.5, "height": 31, "color": "#DFD7C8", "status": "manufacturer", "locked": false, "keep_required": true, "visible": true, "drawer_side": null, "drawer_pullout": 0, "notes": "West Elm Urban 106\" sectional." },
+        { "id": "sofa_chaise", "label": "Urban Chaise", "group": "sectional", "x": 0, "y": 68.5, "size_x": 62.5, "size_y": 39.5, "height": 31, "color": "#D7CEBD", "status": "manufacturer", "locked": false, "keep_required": true, "visible": true, "drawer_side": null, "drawer_pullout": 0, "notes": "Chaise at near/kitchen end." },
+        { "id": "kallax", "label": "KALLAX 5×5", "group": "divider", "x": 76, "y": 0, "size_x": 15.375, "size_y": 71.625, "height": 71.625, "color": "#F7F6F2", "status": "manufacturer", "locked": false, "keep_required": false, "visible": true, "drawer_side": "left", "drawer_pullout": 12, "notes": "Drawers collide with coffee table!" },
+        { "id": "crib", "label": "Oliver's Crib", "group": "nursery", "x": 116, "y": 0, "size_x": 30, "size_y": 50, "height": 36, "color": "#C9A173", "status": "confirmed", "locked": false, "keep_required": true, "visible": true, "drawer_side": null, "drawer_pullout": 0, "notes": "50\"×30\" crib." },
+        { "id": "babyletto", "label": "White Babyletto", "group": "nursery", "x": 128, "y": 68, "size_x": 18, "size_y": 42, "height": 34, "color": "#F3F2EE", "status": "estimated", "locked": false, "keep_required": true, "visible": true, "drawer_side": "left", "drawer_pullout": 12, "notes": "Existing 6-drawer white Babyletto." },
+        { "id": "lamp_table", "label": "Lamp Table", "group": "boundary", "x": 12, "y": 110, "size_x": 30, "size_y": 20, "height": 24, "color": "#B38E68", "status": "estimated", "locked": false, "keep_required": true, "visible": true, "drawer_side": null, "drawer_pullout": 0, "notes": "Lamp table beside beam." },
+        { "id": "hemnes", "label": "Black HEMNES 8-Drw", "group": "boundary", "x": 42, "y": 110, "size_x": 63, "size_y": 19.625, "height": 37.75, "color": "#262524", "status": "manufacturer", "locked": false, "keep_required": true, "visible": true, "drawer_side": "bottom", "drawer_pullout": 13, "notes": "Black HEMNES boundary." },
+        { "id": "coffee_table", "label": "Pop-Up Coffee Table", "group": "optional", "x": 46, "y": 10, "size_x": 24, "size_y": 48, "height": 17.4, "color": "#5C4030", "status": "manufacturer", "locked": false, "keep_required": false, "visible": true, "drawer_side": null, "drawer_pullout": 0, "notes": "Only 7\" from sofa & 6\" from KALLAX — blocks drawers & legroom." }
+      ]
+    }
+  }
+}

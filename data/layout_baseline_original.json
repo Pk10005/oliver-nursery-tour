@@ -1,0 +1,131 @@
+{
+  "units": "inches",
+  "status": "provisional footprint audit, not validated for installation or safety",
+  "axes": {
+    "origin": "inside back-left corner",
+    "x": "left window wall toward right wall",
+    "y": "back wall toward kitchen",
+    "z": "height above floor"
+  },
+  "room": {
+    "back_wall_width": 146,
+    "depth_to_cutoff_approx": 110,
+    "beam_inward_projection": 12,
+    "max_additional_kitchen_intrusion": 6,
+    "cutoff_reference": "assumed living-room-facing HEMNES edge; not confirmed",
+    "right_wall_to_fridge_current": null,
+    "ceiling_height": null,
+    "beam_polygon": null,
+    "window_coordinates": null,
+    "fridge_coordinates": null
+  },
+  "furniture": [
+    {
+      "id": "sofa_regular",
+      "x": 0,
+      "y": 2,
+      "size_x": 39,
+      "size_y": 66.5,
+      "height": 31,
+      "status": "manufacturer dimensions; provisional position"
+    },
+    {
+      "id": "sofa_chaise",
+      "x": 0,
+      "y": 68.5,
+      "size_x": 62.5,
+      "size_y": 39.5,
+      "height": 31,
+      "status": "manufacturer dimensions; near kitchen, correct approved orientation"
+    },
+    {
+      "id": "kallax_5x5",
+      "x": 76,
+      "y": 0,
+      "size_x": 15.375,
+      "size_y": 71.625,
+      "height": 71.625,
+      "status": "candidate not purchased; requires suitable anchor"
+    },
+    {
+      "id": "crib",
+      "x": 116,
+      "y": 0,
+      "size_x": 30,
+      "size_y": 50,
+      "height": null,
+      "status": "owner footprint; required safety setbacks not modeled"
+    },
+    {
+      "id": "babyletto",
+      "x": 128,
+      "y": 68,
+      "size_x": 18,
+      "size_y": 42,
+      "height": null,
+      "status": "estimated width/depth; fronts toward left"
+    },
+    {
+      "id": "lamp_table",
+      "x": 12,
+      "y": 110,
+      "size_x": 30,
+      "size_y": 20,
+      "height": null,
+      "status": "estimated dimensions; retain"
+    },
+    {
+      "id": "hemnes_black_8_drawer",
+      "x": 42,
+      "y": 110,
+      "size_x": 63,
+      "size_y": 19.625,
+      "height": 37.75,
+      "status": "known dimensions; cutoff assumption unverified; anchor required"
+    },
+    {
+      "id": "coffee_table_optional",
+      "x": 46,
+      "y": 10,
+      "size_x": 24,
+      "size_y": 48,
+      "height": 17.4,
+      "status": "test position only; omit in baseline"
+    }
+  ],
+  "tv": {
+    "location": "back wall living side left of KALLAX",
+    "mount": "wall-mounted articulating bracket proposed",
+    "size": null,
+    "height": null
+  },
+  "curtain": {
+    "type": "L-shaped ceiling-mounted no-cut or pre-cut track",
+    "approx_legs": [
+      72,
+      55
+    ],
+    "confirmed": false,
+    "note": "outside crib reach; final centerline and stackback require field measurements"
+  },
+  "modeled_clearances": {
+    "sofa_length_spare": 4,
+    "sofa_to_shelf": 37,
+    "chaise_to_shelf": 13.5,
+    "chaise_shelf_y_overlap": 3.125,
+    "shelf_to_crib": 24.625,
+    "crib_end_to_babyletto": 18,
+    "shelf_end_to_cutoff": 38.375,
+    "nominal_entrance": 41,
+    "estimated_entrance_pinch": 23,
+    "coffee_table_total_side_clearance": 13
+  },
+  "limitations": [
+    "Room outline beyond cutoff not fully measured",
+    "No verified clear egress or crib reach clearance",
+    "White dresser and lamp table dimensions estimated",
+    "No drawer opening, fridge swing, curtain stack or wall/baseboard offsets included",
+    "No mounting method approved",
+    "No claim all furniture fits safely"
+  ]
+}

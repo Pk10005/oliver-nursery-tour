@@ -1,0 +1,6 @@
+# Privacy protection: keep personal family photos & floor plans with apartment address LOCAL ONLY!
+references/
+docs/PROJECT_CONTEXT.md
+.DS_Store
+__pycache__/
+*.tmp
