@@ -1214,9 +1214,13 @@ export class Viewer3D {
   }
 
   _buildBabyletto(item) {
-    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf6f5f1, roughness: 0.32 });
-    const pullMat = new THREE.MeshStandardMaterial({ color: 0x22211f, roughness: 0.45 });
-    const legOak = new THREE.MeshStandardMaterial({ color: 0xdcc9ae, roughness: 0.46 });
+    // Matches Paul's exact white Babyletto dresser photo (48.25" L × 19.25" D × 34" H):
+    // crisp white body, splayed white rectangular legs + white plinth rail,
+    // 3 rows × 2 columns of flush drawers with dark top-left notch cutouts!
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf7f6f3, roughness: 0.30 });
+    const legWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf2f0ec, roughness: 0.34 });
+    const pullMat = new THREE.MeshStandardMaterial({ color: 0x1b1b1c, roughness: 0.55 });
+    const seamMat = new THREE.MeshStandardMaterial({ color: 0xdad6cf, roughness: 0.7 });
     const padMat = new THREE.MeshStandardMaterial({ color: 0xf4f0e8, roughness: 0.72 });
     const swaddleMat = new THREE.MeshStandardMaterial({ map: this.tex.boucleColor, color: 0xe4d7c4, roughness: 0.94 });
     const monitorMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.25, clearcoat: 0.4 });
@@ -1236,24 +1240,38 @@ export class Viewer3D {
     const ox = -localW / 2;
     const oz = -localD / 2;
 
-    this._addRoundedBox(inner, 0, 4.5 + (h - 4.5) / 2, 0, localW, h - 4.5, localD, 0.4, whiteMat, true);
+    // White cabinet box sitting atop 5.2" splayed white base
+    const baseH = 5.2;
+    this._addRoundedBox(inner, 0, baseH + (h - baseH) / 2, 0, localW, h - baseH, localD, 0.32, whiteMat, true);
 
-    const dw = (localD - 3.2) / 2;
-    const dh = (h - 7.5) / 3;
+    // 3 rows × 2 columns of crisp flush drawers with dark top-left notch cutouts (matching product photo!)
+    const dw = (localD - 2.4) / 2;
+    const dh = (h - baseH - 2.2) / 3;
     for (let r = 0; r < 3; r++) {
       for (let c = 0; c < 2; c++) {
-        const dy = 6.0 + (r + 0.5) * dh;
-        const dz = oz + 1.6 + (c + 0.5) * dw;
-        this._addRoundedBox(inner, ox - 0.35, dy, dz, 0.75, dh - 1.1, dw - 1.1, 0.18, whiteMat);
-        this._addRoundedBox(inner, ox - 0.72, dy + dh * 0.25, dz, 0.3, 1.35, 5.6, 0.25, pullMat);
+        const dy = baseH + 1.1 + (r + 0.5) * dh;
+        const dz = oz + 1.2 + (c + 0.5) * dw;
+        this._addRoundedBox(inner, ox - 0.3, dy, dz, 0.65, dh - 0.55, dw - 0.65, 0.12, whiteMat);
+        // Subtle crisp drawer divider reveal
+        this._addBox(inner, ox - 0.04, dy - dh * 0.48, dz, 0.25, 0.14, dw - 0.4, seamMat);
+        // Signature dark recessed top-left finger cutout notch on each drawer!
+        const notchW = Math.min(6.4, dw * 0.29);
+        this._addRoundedBox(inner, ox - 0.64, dy + dh * 0.41, dz - dw * 0.48 + notchW / 2 + 0.5, 0.26, 0.95, notchW, 0.22, pullMat);
       }
     }
 
-    const legGeo = new THREE.CylinderGeometry(0.95, 0.55, 5.0, 12);
-    for (const [lx, lz, rz] of [[ox + 2.5, oz + 2.5, 0.14], [ox + localW - 2.5, oz + 2.5, -0.14], [ox + 2.5, oz + localD - 2.5, 0.14], [ox + localW - 2.5, oz + localD - 2.5, -0.14]]) {
-      const leg = new THREE.Mesh(legGeo, legOak);
-      leg.position.set(lx, 2.3, lz);
-      leg.rotation.z = rz;
+    // White horizontal base plinth apron rail connecting the 4 splayed white rectangular legs
+    this._addRoundedBox(inner, 0, baseH - 1.35, 0, localW - 2.0, 2.2, localD - 3.6, 0.2, legWhiteMat, true);
+    for (const [lx, lz, rz, rx] of [
+      [ox + 2.2, oz + 2.2, 0.14, -0.14],
+      [ox + localW - 2.2, oz + 2.2, -0.14, -0.14],
+      [ox + 2.2, oz + localD - 2.2, 0.14, 0.14],
+      [ox + localW - 2.2, oz + localD - 2.2, -0.14, 0.14]
+    ]) {
+      const leg = new THREE.Mesh(new RoundedBoxGeometry(2.1, baseH + 0.4, 2.5, 2, 0.25), legWhiteMat);
+      leg.position.set(lx, baseH / 2, lz);
+      leg.rotation.set(rx, 0, rz);
+      leg.castShadow = true;
       inner.add(leg);
     }
 

@@ -490,19 +490,19 @@ function buildSurveyHTML(state) {
         <label>Ceiling Height <small>Flat continuous ceiling</small></label>
         <input type="number" step="0.5" data-room="ceiling_height" value="${r.ceiling_height}" />
 
-        <label>Overhead Soffit Drop <small>TBD — At kitchen beam</small></label>
+        <label>Overhead Soffit Drop <small>Confirmed: 0" (flat ceiling)</small></label>
         <input type="number" step="0.5" data-room="soffit_drop" value="${r.soffit_drop}" />
       </div>
     </div>
 
-    <div class="section-title">Unconfirmed Furniture Dimensions</div>
+    <div class="section-title">Furniture Dimensions</div>
     <div class="card">
       <div class="field-grid">
-        <label>Babyletto Width (along wall) <small>Est: 42"</small></label>
+        <label>Babyletto Length (along wall) <small>Confirmed: 48.25"</small></label>
         <input type="number" step="0.25" data-furn="babyletto.size_y" value="${baby.size_y}" />
-        <label>Babyletto Depth <small>Est: 18"</small></label>
+        <label>Babyletto Depth <small>Confirmed: 19.25"</small></label>
         <input type="number" step="0.25" data-furn="babyletto.size_x" value="${baby.size_x}" />
-        <label>Babyletto Height <small>Est: 34"</small></label>
+        <label>Babyletto Height <small>Confirmed: 34"</small></label>
         <input type="number" step="0.25" data-furn="babyletto.height" value="${baby.height}" />
         <label>Lamp Table Width (X) <small>Est: 30"</small></label>
         <input type="number" step="0.25" data-furn="lamp_table.size_x" value="${lamp.size_x}" />

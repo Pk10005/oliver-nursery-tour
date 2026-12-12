@@ -212,6 +212,18 @@ async function loadStateAndRenders() {
           parsed.tv.tilt_angle_deg = 0;
           if (parsed.finishes && parsed.finishes.tvMode === "frame_art") parsed.finishes.tvMode = "off";
         }
+        // Apply confirmed Babyletto dimensions (19.25" D × 48.25" L × 34" H) cleanly
+        for (const sc of Object.values(parsed.scenarios || {})) {
+          const b = sc.furniture?.find((i) => i.id === "babyletto");
+          if (b && b.status !== "confirmed") {
+            const isRotated = b.size_x > b.size_y;
+            b.size_x = isRotated ? 48.25 : 19.25;
+            b.size_y = isRotated ? 19.25 : 48.25;
+            b.height = 34;
+            b.status = "confirmed";
+            if (!isRotated && b.x > 100) b.x = 126.75;
+          }
+        }
         state = parsed;
       } catch {
         state = fresh;
