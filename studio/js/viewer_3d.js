@@ -880,8 +880,10 @@ export class Viewer3D {
     this._addBox(this.sceneGroup, room.beam_inward_projection / 2, H / 2, room.depth_to_cutoff + room.beam_length_y / 2, room.beam_inward_projection, H, room.beam_length_y, wallMat, true);
     this._addBox(this.sceneGroup, room.beam_inward_projection / 2, 2.3, room.depth_to_cutoff + room.beam_length_y / 2, room.beam_inward_projection + 0.8, 4.6, room.beam_length_y + 0.8, trimMat);
 
-    // Overhead Dropped Ceiling Soffit Beam
-    this._addBox(this.ceilingGroup, W / 2, H - room.soffit_drop / 2, (room.soffit_y_start + room.soffit_y_end) / 2, W + 6, room.soffit_drop, room.soffit_y_end - room.soffit_y_start, ceilingMat);
+    // Overhead Dropped Ceiling Soffit Beam (only rendered if soffit_drop > 0.5"; flat continuous ceiling by default!)
+    if ((room.soffit_drop || 0) > 0.5) {
+      this._addBox(this.ceilingGroup, W / 2, H - room.soffit_drop / 2, (room.soffit_y_start + room.soffit_y_end) / 2, W + 6, room.soffit_drop, room.soffit_y_end - room.soffit_y_start, ceilingMat);
+    }
 
     // Concealed Ceiling Fire Sprinkler Escutcheons
     const discMat = new THREE.MeshStandardMaterial({ color: 0xfbfaf7, roughness: 0.35 });

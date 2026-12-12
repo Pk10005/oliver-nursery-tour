@@ -443,10 +443,12 @@ export class Planner2D {
       fill: "#857d73", "font-size": 3.1, "font-weight": 700, "letter-spacing": 0.45
     }));
 
-    // 2. Overhead Soffit
-    this.svg.appendChild(rect(0, room.soffit_y_start, room.back_wall_width, room.soffit_y_end - room.soffit_y_start, {
-      fill: "none", stroke: "#a8a095", "stroke-width": 0.45, "stroke-dasharray": "2.2 2"
-    }));
+    // 2. Overhead Soffit (only shown if room actually has a ceiling drop)
+    if ((room.soffit_drop || 0) > 0.5) {
+      this.svg.appendChild(rect(0, room.soffit_y_start, room.back_wall_width, room.soffit_y_end - room.soffit_y_start, {
+        fill: "none", stroke: "#a8a095", "stroke-width": 0.45, "stroke-dasharray": "2.2 2"
+      }));
+    }
 
     // 3. Safe-Sleep Reach Buffer
     if (this.layers.safeSleep && f.crib && f.crib.visible) {

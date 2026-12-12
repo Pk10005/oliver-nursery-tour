@@ -27,13 +27,19 @@ export function openScenarioModal(state, callbacks) {
     </div>
 
     <div class="modal-body">
-      <div class="modal-section-label">Create New Scenario (Clones Active Layout)</div>
+      <div class="modal-section-label">Save Current Layout as New Version (Auto-Saves Permanently)</div>
       <div class="inline-form">
-        <input id="input-new-scenario" type="text" placeholder="e.g. Window Nursery Variant" value="${escapeAttr(cur.name)} — Copy" />
-        <button id="btn-do-create-sc" class="btn primary">${ICONS.plus} Create</button>
+        <input id="input-new-scenario" type="text" placeholder="e.g. Window Nursery v2" value="${escapeAttr(cur.name)} — Copy" />
+        <button id="btn-do-create-sc" class="btn primary">${ICONS.plus} Save Version</button>
       </div>
 
-      <div class="modal-section-label" style="margin-top:18px;">Saved Layouts (${scEntries.length})</div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:18px; margin-bottom:7px;">
+        <div class="modal-section-label" style="margin-bottom:0;">Saved Versions (${scEntries.length})</div>
+        <label class="btn subtle small" style="cursor:pointer;">
+          ${ICONS.download} Import JSON
+          <input id="input-import-json" type="file" accept=".json,application/json" style="display:none;" />
+        </label>
+      </div>
       <div class="scenario-list">
         ${scEntries.map(([id, sc]) => `
           <div class="scenario-row ${id === curId ? "active" : ""}">
@@ -59,6 +65,22 @@ export function openScenarioModal(state, callbacks) {
     if (!val) return;
     callbacks.onCreate(val);
     openScenarioModal(state, callbacks);
+  });
+
+  box.querySelector("#input-import-json")?.addEventListener("change", (ev) => {
+    const file = ev.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        callbacks.onImport?.(parsed);
+        openScenarioModal(state, callbacks);
+      } catch {
+        alert("Could not parse JSON file.");
+      }
+    };
+    reader.readAsText(file);
   });
 
   box.querySelectorAll("[data-pick-sc]").forEach((el) => {

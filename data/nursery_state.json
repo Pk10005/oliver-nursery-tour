@@ -22,7 +22,7 @@
     "max_additional_kitchen_intrusion": 6,
     "right_wall_to_fridge": 110,
     "ceiling_height": 102,
-    "soffit_drop": 8,
+    "soffit_drop": 0,
     "soffit_y_start": 108,
     "soffit_y_end": 128,
     "window": {
@@ -65,7 +65,7 @@
       "beam_length_y": "estimated",
       "right_wall_to_fridge": "estimated",
       "ceiling_height": "estimated",
-      "soffit_drop": "estimated"
+      "soffit_drop": "confirmed_flat"
     }
   },
   "tv": {

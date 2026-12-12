@@ -36,9 +36,60 @@ function pushUndo() {
   if (undoStack.length > 35) undoStack.shift();
 }
 
+let autoSaveTimer = null;
+
+function setSaveButtonIndicator(label) {
+  const btn = document.getElementById("btn-save");
+  if (!btn) return;
+  const span = btn.querySelector("span:last-child");
+  if (span) span.textContent = label;
+}
+
 function persistLocalQuietly() {
   if (!state) return;
   try { localStorage.setItem("oliver_nursery_state_v2", JSON.stringify(state)); } catch {}
+}
+
+async function persistToDiskNow(silent = true) {
+  if (!state) return false;
+  state.meta.updated_at = new Date().toISOString().slice(0, 10);
+  persistLocalQuietly();
+  if (isStaticHost) {
+    setSaveButtonIndicator("Saved");
+    setTimeout(() => setSaveButtonIndicator("Save"), 1600);
+    return true;
+  }
+  setSaveButtonIndicator("Saving…");
+  try {
+    const res = await fetch("/api/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(state)
+    });
+    const out = await res.json();
+    if (out.ok) {
+      setSaveButtonIndicator("Saved ✓");
+      setTimeout(() => setSaveButtonIndicator("Save"), 1800);
+      if (!silent) showToast("Saved to data/nursery_state.json");
+      return true;
+    }
+    if (!silent) showToast(`Save error: ${out.error}`);
+  } catch {
+    if (!silent) showToast("Saved locally in browser");
+  }
+  setSaveButtonIndicator("Save");
+  return false;
+}
+
+function scheduleAutoSave(immediate = false) {
+  if (!state) return;
+  persistLocalQuietly();
+  clearTimeout(autoSaveTimer);
+  if (immediate) {
+    persistToDiskNow(true);
+  } else {
+    autoSaveTimer = setTimeout(() => persistToDiskNow(true), 400);
+  }
 }
 
 function populateScenarioDropdown() {
@@ -118,11 +169,26 @@ function rotateSelectedFurniture() {
 window._rotateSelectedFurniture = rotateSelectedFurniture;
 
 async function loadStateAndRenders() {
+  let needsDiskSync = false;
   try {
     const res = await fetch("/api/state", { cache: "no-store" });
     if (res.ok && res.headers.get("content-type")?.includes("json")) {
       state = await res.json();
       isStaticHost = false;
+      // Recover any user-created custom versions saved in browser storage so nothing ever vanishes!
+      for (const lsKey of ["oliver_nursery_state_v2", "oliver_nursery_state_v1"]) {
+        try {
+          const cached = JSON.parse(localStorage.getItem(lsKey) || "null");
+          if (cached?.scenarios) {
+            for (const [sid, sc] of Object.entries(cached.scenarios)) {
+              if (sid.startsWith("custom_") && !state.scenarios[sid]) {
+                state.scenarios[sid] = sc;
+                needsDiskSync = true;
+              }
+            }
+          }
+        } catch {}
+      }
     } else {
       throw new Error("static");
     }
@@ -136,6 +202,11 @@ async function loadStateAndRenders() {
         const parsed = JSON.parse(savedLocal);
         for (const [sid, sc] of Object.entries(fresh.scenarios)) {
           if (!parsed.scenarios[sid]) parsed.scenarios[sid] = sc;
+        }
+        // Apply confirmed flat ceiling upgrade even on existing cached local states
+        if (parsed.room && fresh.room?.soffit_drop === 0) {
+          parsed.room.soffit_drop = 0;
+          if (parsed.room.survey_status) parsed.room.survey_status.soffit_drop = "confirmed_flat";
         }
         state = parsed;
       } catch {
@@ -155,6 +226,7 @@ async function loadStateAndRenders() {
     }
   }
   ensureFinishes(state);
+  if (needsDiskSync) scheduleAutoSave(true);
 
   try {
     const mRes = await fetch("../data/renders_manifest.json");
@@ -210,7 +282,7 @@ async function init() {
   wireTopActions();
   wireLightbox();
 
-  updateAll();
+  updateAll({ skipSave: true });
   if (viewer3D) viewer3D.setCameraPreset("north_star", true);
 
   const params = new URLSearchParams(window.location.search);
@@ -231,8 +303,8 @@ function selectScenario(id) {
   if (viewer3D) viewer3D.player.pinchAlert = null;
   document.getElementById("pinch-hud")?.classList.remove("show");
   populateScenarioDropdown();
-  persistLocalQuietly();
-  updateAll();
+  scheduleAutoSave(true);
+  updateAll({ skipSave: true });
 }
 
 function handleStoryTourUI(info) {
@@ -265,7 +337,7 @@ function handleStoryTourUI(info) {
 
 function updateAll(opts = {}) {
   if (!state) return;
-  const { skipInspector = false } = opts || {};
+  const { skipInspector = false, skipSave = false } = opts || {};
   const audit = auditLayout(state);
   const sc = getActiveScenario(state);
 
@@ -279,7 +351,8 @@ function updateAll(opts = {}) {
   const cSlider = document.getElementById("curtain-slider-3d");
   if (cSlider) cSlider.value = state.curtain.open_pct;
   syncTvSwingLabel();
-  if (isStaticHost) persistLocalQuietly();
+  if (!skipSave && !skipInspector) scheduleAutoSave(false);
+  else if (!skipSave) persistLocalQuietly();
 
   planner2D.render(state, audit);
   if (viewer3D) viewer3D.renderState(state, audit);
@@ -392,7 +465,7 @@ function wireShowcaseAndModals() {
     if (e.target.id === "app-modal") closeModal();
   });
 
-  // Scenario Manager Modal
+  // Scenario Manager Modal (every create / rename / delete / import auto-saves immediately!)
   const openScMgr = () => openScenarioModal(state, {
     onCreate: (name) => {
       pushUndo();
@@ -400,20 +473,20 @@ function wireShowcaseAndModals() {
       const newId = "custom_" + Date.now();
       const cloned = JSON.parse(JSON.stringify(cur));
       cloned.name = name;
-      cloned.description = "Custom layout created in Studio.";
+      cloned.description = `Saved version created ${new Date().toLocaleDateString()}.`;
       state.scenarios[newId] = cloned;
       state.meta.active_scenario = newId;
       populateScenarioDropdown();
-      persistLocalQuietly();
-      updateAll();
-      showToast(`Created "${name}"`);
+      scheduleAutoSave(true);
+      updateAll({ skipSave: true });
+      showToast(`Saved version "${name}"`);
     },
     onRename: (id, nextName) => {
       pushUndo();
       state.scenarios[id].name = nextName;
       populateScenarioDropdown();
-      persistLocalQuietly();
-      updateAll();
+      scheduleAutoSave(true);
+      updateAll({ skipSave: true });
       showToast(`Renamed to "${nextName}"`);
     },
     onDelete: (id) => {
@@ -424,9 +497,29 @@ function wireShowcaseAndModals() {
         state.meta.active_scenario = Object.keys(state.scenarios)[0];
       }
       populateScenarioDropdown();
-      persistLocalQuietly();
-      updateAll();
+      scheduleAutoSave(true);
+      updateAll({ skipSave: true });
       showToast(`Deleted "${name}"`);
+    },
+    onImport: (importedState) => {
+      if (!importedState || !importedState.scenarios) {
+        showToast("Invalid JSON backup file");
+        return;
+      }
+      pushUndo();
+      let importedCount = 0;
+      for (const [sid, sc] of Object.entries(importedState.scenarios)) {
+        state.scenarios[sid] = sc;
+        importedCount++;
+      }
+      if (importedState.meta?.active_scenario && state.scenarios[importedState.meta.active_scenario]) {
+        state.meta.active_scenario = importedState.meta.active_scenario;
+      }
+      if (importedState.finishes) state.finishes = importedState.finishes;
+      populateScenarioDropdown();
+      scheduleAutoSave(true);
+      updateAll({ skipSave: true });
+      showToast(`Imported & saved ${importedCount} layout versions`);
     },
     onSelect: (id) => selectScenario(id)
   });
@@ -573,13 +666,18 @@ function wireToolbar() {
     if (!initialStateSnapshot) return;
     pushUndo();
     const curSc = state.meta.active_scenario;
-    state = JSON.parse(initialStateSnapshot);
-    if (state.scenarios[curSc]) state.meta.active_scenario = curSc;
+    const snap = JSON.parse(initialStateSnapshot);
+    // Reset ONLY the active scenario so all custom saved versions stay 100% intact!
+    if (snap.scenarios[curSc]) {
+      state.scenarios[curSc] = snap.scenarios[curSc];
+      if (snap.tv) state.tv = JSON.parse(JSON.stringify(snap.tv));
+      if (snap.curtain) state.curtain = JSON.parse(JSON.stringify(snap.curtain));
+    }
     selectedId = null;
     populateScenarioDropdown();
-    persistLocalQuietly();
-    updateAll();
-    showToast("Reset layout to defaults");
+    scheduleAutoSave(true);
+    updateAll({ skipSave: true });
+    showToast("Reset active layout (saved versions preserved)");
   });
 
   // Fullscreen & Clean View (H / F / Cmd+Z)
@@ -793,22 +891,9 @@ function wire3DOverlay() {
 
 function wireTopActions() {
   document.getElementById("btn-save").addEventListener("click", async () => {
-    state.meta.updated_at = new Date().toISOString().slice(0, 10);
-    persistLocalQuietly();
-    if (isStaticHost) {
-      showToast("Saved in browser (click Download icon for JSON backup)");
-      return;
-    }
-    try {
-      const res = await fetch("/api/state", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(state)
-      });
-      const out = await res.json();
-      showToast(out.ok ? "Saved to data/nursery_state.json" : `Save error: ${out.error}`);
-    } catch {
-      showToast("Saved locally in browser");
+    const ok = await persistToDiskNow(false);
+    if (isStaticHost && ok) {
+      showToast("Saved in browser storage (persists across restarts; use Download for JSON backup)");
     }
   });
 

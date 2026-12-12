@@ -402,7 +402,7 @@ function buildSurveyHTML(state) {
         <label>Right Wall to Fridge <small>TBD — Measure on site</small></label>
         <input type="number" step="0.5" data-room="right_wall_to_fridge" value="${r.right_wall_to_fridge}" />
 
-        <label>Ceiling Height <small>TBD — Sets curtain drop</small></label>
+        <label>Ceiling Height <small>Flat continuous ceiling</small></label>
         <input type="number" step="0.5" data-room="ceiling_height" value="${r.ceiling_height}" />
 
         <label>Overhead Soffit Drop <small>TBD — At kitchen beam</small></label>
