@@ -103,13 +103,27 @@ async function loadStateAndRenders() {
     }
   } catch {
     isStaticHost = true;
+    const res = await fetch("../data/nursery_state.json", { cache: "no-store" });
+    const fresh = await res.json();
     const savedLocal = localStorage.getItem("oliver_nursery_state_v1");
     if (savedLocal) {
-      try { state = JSON.parse(savedLocal); } catch { state = null; }
-    }
-    if (!state) {
-      const res = await fetch("../data/nursery_state.json");
-      state = await res.json();
+      try {
+        const parsed = JSON.parse(savedLocal);
+        // Merge any newly published scenarios (like E-H AI layouts) into user's saved state without overriding their custom edits!
+        for (const [sid, sc] of Object.entries(fresh.scenarios)) {
+          if (!parsed.scenarios[sid]) parsed.scenarios[sid] = sc;
+        }
+        // Reset default TV arm extension to sleek flush if user had an old stuck 18" default
+        if (parsed.tv && parsed.tv.arm_extension_in === 18) {
+          parsed.tv.arm_extension_in = fresh.tv.arm_extension_in;
+          parsed.tv.swivel_angle_deg = fresh.tv.swivel_angle_deg;
+        }
+        state = parsed;
+      } catch {
+        state = fresh;
+      }
+    } else {
+      state = fresh;
     }
   }
 
@@ -205,6 +219,7 @@ function updateAll() {
 
   const cSlider = document.getElementById("curtain-slider-3d");
   if (cSlider) cSlider.value = state.curtain.open_pct;
+  window._syncTvSwingLabel?.();
 
   planner2D.render(state, audit);
   if (viewer3D) viewer3D.renderState(state, audit);
@@ -522,21 +537,39 @@ function wire3DOverlay() {
   });
 
   const tvSwingBtn = document.getElementById("btn-tv-swing-3d");
-  tvSwingBtn?.addEventListener("click", () => {
-    const isOut = (state.tv.arm_extension_in || 0) >= 20;
-    if (isOut) {
-      state.tv.arm_extension_in = 5;
-      state.tv.swivel_angle_deg = 0;
+  const syncTvSwingLabel = () => {
+    if (!tvSwingBtn || !state) return;
+    const ext = state.tv.arm_extension_in ?? 5;
+    if (ext <= 7) {
+      tvSwingBtn.textContent = `TV: Flush (${ext}")`;
       tvSwingBtn.classList.remove("active");
-      showToast('TV tucked flush to wall (5" / 0°)');
+    } else if (ext <= 17) {
+      tvSwingBtn.textContent = `TV: Mid (${ext}")`;
+      tvSwingBtn.classList.add("active");
     } else {
+      tvSwingBtn.textContent = `TV: Out (${ext}")`;
+      tvSwingBtn.classList.add("active");
+    }
+  };
+  tvSwingBtn?.addEventListener("click", () => {
+    const ext = state.tv.arm_extension_in ?? 5;
+    if (ext <= 7) {
+      state.tv.arm_extension_in = 14;
+      state.tv.swivel_angle_deg = 28;
+      showToast('TV pulled mid-way out (14" arm / 28° swivel)');
+    } else if (ext <= 17) {
       state.tv.arm_extension_in = 24;
       state.tv.swivel_angle_deg = 52;
-      tvSwingBtn.classList.add("active");
-      showToast('TV swung out toward sofa (24" arm / 52° swivel)');
+      showToast('TV swung full out toward sofa (24" arm / 52° swivel)');
+    } else {
+      state.tv.arm_extension_in = 4;
+      state.tv.swivel_angle_deg = 0;
+      showToast('TV tucked completely flush to back wall (4" / 0°)');
     }
+    syncTvSwingLabel();
     updateAll();
   });
+  window._syncTvSwingLabel = syncTvSwingLabel;
 
   const xrayBtn = document.getElementById("btn-xray-3d");
   xrayBtn.addEventListener("click", () => {

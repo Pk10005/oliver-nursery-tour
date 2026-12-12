@@ -131,9 +131,10 @@ export function computeStorageAudit(state) {
   const f = getFurnitureMap(scenario);
   const cfg = state.kallax_config;
   const audit = state.storage_audit;
+  const is3x4 = scenario.kallax_variant === "kallax_3x4";
   const is4x4 = scenario.kallax_variant === "kallax_4x4";
-  const cols = is4x4 ? 4 : 5;
-  const rows = is4x4 ? 4 : 5;
+  const cols = is3x4 ? 3 : is4x4 ? 4 : 5;
+  const rows = is3x4 ? 4 : is4x4 ? 4 : 5;
   const totalCubbies = cols * rows;
 
   const counts = { open: 0, drawers_2: 0, door: 0, basket: 0 };
@@ -159,11 +160,11 @@ export function computeStorageAudit(state) {
     audit.newborn_gear_needed_cu_in;
 
   // Live-verified IKEA US pricing (Dec 2026)
-  const unitPrice = is4x4 ? 180 : 249;
+  const unitPrice = is3x4 ? 140 : is4x4 ? 180 : 249;
   const insertCost = counts.drawers_2 * 25 + counts.door * 20 + counts.basket * 25;
 
   return {
-    variantLabel: is4x4 ? "KALLAX 4×4 (16 cubbies)" : "KALLAX 5×5 (25 cubbies)",
+    variantLabel: is3x4 ? "KALLAX 3×4 (12 cubbies)" : is4x4 ? "KALLAX 4×4 (16 cubbies)" : "KALLAX 5×5 (25 cubbies)",
     cols,
     rows,
     totalCubbies,

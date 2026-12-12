@@ -914,8 +914,8 @@ export class Viewer3D {
     const knobMat = new THREE.MeshStandardMaterial({ color: 0xd4d0c8, roughness: 0.25, metalness: 0.55 });
     const cutoutMat = new THREE.MeshStandardMaterial({ color: 0x4a3822, roughness: 0.9 });
 
-    const cols = variant === "kallax_4x4" ? 4 : 5;
-    const rows = cols;
+    const cols = variant === "kallax_3x4" ? 3 : variant === "kallax_4x4" ? 4 : 5;
+    const rows = variant === "kallax_3x4" ? 4 : cols;
     const outer = 1.65;
     const div = 0.65;
     const innerW = (item.size_y - outer * 2 - div * (cols - 1)) / cols;

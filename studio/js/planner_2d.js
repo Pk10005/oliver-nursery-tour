@@ -95,9 +95,10 @@ export class Planner2D {
     if (tvHandle && this._state) {
       const pt = this._clientToRoom(e.clientX, e.clientY);
       this.dragState = {
-        type: "tv_x",
+        type: "tv_2d",
         startPt: pt,
-        origX: this._state.tv.x_center
+        origX: this._state.tv.x_center,
+        origExt: this._state.tv.arm_extension_in ?? 5
       };
       try { tvHandle.setPointerCapture?.(e.pointerId); } catch {}
       e.preventDefault();
@@ -154,12 +155,15 @@ export class Planner2D {
     const pt = this._clientToRoom(e.clientX, e.clientY);
     const room = this._state.room;
 
-    if (this.dragState.type === "tv_x") {
+    if (this.dragState.type === "tv_2d") {
       const rawDx = pt.x - this.dragState.startPt.x;
+      const rawDy = pt.y - this.dragState.startPt.y;
       const halfW = (this._state.tv.width || 48) / 2;
       const nextX = Math.max(halfW + 1, Math.min(room.back_wall_width - halfW - 1, Math.round((this.dragState.origX + rawDx) / 0.5) * 0.5));
-      if (this._state.tv.x_center !== nextX) {
+      const nextExt = Math.max(3, Math.min(28, Math.round((this.dragState.origExt + rawDy) / 0.5) * 0.5));
+      if (this._state.tv.x_center !== nextX || this._state.tv.arm_extension_in !== nextExt) {
         this._state.tv.x_center = nextX;
+        this._state.tv.arm_extension_in = nextExt;
         this.onChange();
       }
       return;
@@ -399,7 +403,7 @@ export class Planner2D {
     const tv = state.tv;
     const armExt = Math.max(3, tv.arm_extension_in || 10);
     const swivelDeg = tv.swivel_angle_deg || 0;
-    const tvG = el("g", { "data-tv-handle": "x_center", style: "cursor: ew-resize;" });
+    const tvG = el("g", { "data-tv-handle": "tv_2d", style: "cursor: move;" });
     // Wall mount plate on back wall
     tvG.appendChild(rect(tv.x_center - 6, 0.2, 12, 1.8, { fill: "#525252", rx: 0.4 }));
     // Articulating arm line from wall plate to TV pivot
@@ -425,7 +429,7 @@ export class Planner2D {
       "stroke-width": 0.5,
       rx: 2.5
     }));
-    tvG.appendChild(txt(tv.x_center, armExt + 6.9, `↔ TV ${tv.width}" • ${armExt}" out • ${swivelDeg}°`, {
+    tvG.appendChild(txt(tv.x_center, armExt + 6.9, `✥ TV ${tv.width}" • ${armExt}" out • ${swivelDeg}°`, {
       fill: "#ffffff",
       "font-size": 2.35,
       "font-weight": 700,
@@ -474,7 +478,7 @@ export class Planner2D {
           rx: 1
         }));
       } else if (item.id === "kallax") {
-        const cols = scenario.kallax_variant === "kallax_4x4" ? 4 : 5;
+        const cols = scenario.kallax_variant === "kallax_3x4" ? 3 : scenario.kallax_variant === "kallax_4x4" ? 4 : 5;
         const stepY = item.size_y / cols;
         for (let i = 1; i < cols; i++) {
           g.appendChild(el("line", {
