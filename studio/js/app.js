@@ -224,6 +224,15 @@ async function loadStateAndRenders() {
             if (!isRotated && b.x > 100) b.x = 126.75;
           }
         }
+        if (parsed.tv && parsed.tv.width !== 48.9) {
+          parsed.tv.model = 'Samsung 55" Curved 4K (UN55MU6500F)';
+          parsed.tv.width = 48.9;
+          parsed.tv.height = 28.3;
+          parsed.tv.depth_no_stand = 4.4;
+          parsed.tv.curve_radius_in = 165.35;
+          parsed.tv.arm_extension_in = Math.max(6.5, parsed.tv.arm_extension_in || 6.5);
+          parsed.tv.status = "manufacturer";
+        }
         state = parsed;
       } catch {
         state = fresh;
@@ -415,9 +424,9 @@ function syncTvSwingLabel() {
   const btn = document.getElementById("btn-tv-swing-3d");
   const lbl = document.getElementById("tv-swing-label");
   if (!btn || !lbl || !state) return;
-  const ext = state.tv.arm_extension_in ?? 5;
-  if (ext <= 7) {
-    lbl.textContent = `TV Flush (${ext}")`;
+  const ext = Math.max(6.5, state.tv.arm_extension_in ?? 6.5);
+  if (ext <= 8) {
+    lbl.textContent = `TV Folded (${ext}")`;
     btn.classList.remove("active");
   } else if (ext <= 17) {
     lbl.textContent = `TV Mid (${ext}")`;
@@ -740,6 +749,13 @@ function wireToolbar() {
       viewer3D?.setCameraPreset("north_star");
       showToast("Recentered Camera");
     }
+    if (k === "v") {
+      const order = ["1x", "0.7x", "0.5x"];
+      const curBtn = document.querySelector("[data-lens].active");
+      const cur = curBtn?.getAttribute("data-lens") || "1x";
+      const next = order[(order.indexOf(cur) + 1) % order.length];
+      setActiveLens(next);
+    }
     if (k === "escape") {
       closeModal();
       document.getElementById("lookbook-modal").classList.remove("open");
@@ -770,8 +786,21 @@ function wireTabs() {
   });
 }
 
+function setActiveLens(lens) {
+  document.querySelectorAll("[data-lens]").forEach((b) => {
+    b.classList.toggle("active", b.getAttribute("data-lens") === lens);
+  });
+  viewer3D?.setCameraLens(lens);
+  const labels = { "0.5x": "0.5× Ultra-Wide (96° POV)", "0.7x": "0.7× Wide (78° POV)", "1x": "1× Standard (60° POV)" };
+  showToast(`Camera Lens · ${labels[lens] || lens}`);
+}
+
 function wire3DOverlay() {
   const walkPad = document.getElementById("walk-pad");
+
+  document.querySelectorAll("[data-lens]").forEach((btn) => {
+    btn.addEventListener("click", () => setActiveLens(btn.getAttribute("data-lens")));
+  });
 
   document.querySelectorAll("[data-nav-mode]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -873,19 +902,19 @@ function wire3DOverlay() {
   });
 
   document.getElementById("btn-tv-swing-3d")?.addEventListener("click", () => {
-    const ext = state.tv.arm_extension_in ?? 5;
-    if (ext <= 7) {
-      state.tv.arm_extension_in = 14;
+    const ext = Math.max(6.5, state.tv.arm_extension_in ?? 6.5);
+    if (ext <= 8) {
+      state.tv.arm_extension_in = 15;
       state.tv.swivel_angle_deg = 28;
-      showToast('TV pulled mid-way (14" / 28°)');
+      showToast('Curved TV pulled mid-way (15" / 28°)');
     } else if (ext <= 17) {
-      state.tv.arm_extension_in = 24;
-      state.tv.swivel_angle_deg = 52;
-      showToast('TV swung toward sofa (24" / 52°)');
+      state.tv.arm_extension_in = 23;
+      state.tv.swivel_angle_deg = 50;
+      showToast('Curved TV swung toward sofa (23" / 50°)');
     } else {
-      state.tv.arm_extension_in = 4;
+      state.tv.arm_extension_in = 6.5;
       state.tv.swivel_angle_deg = 0;
-      showToast('TV tucked flush to wall (4" / 0°)');
+      showToast('Curved TV folded to wall (6.5" center / ~8.3" curved edges)');
     }
     syncTvSwingLabel();
     updateAll();

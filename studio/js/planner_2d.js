@@ -244,13 +244,13 @@ export class Planner2D {
 
       if (this.dragState.wall === "back") {
         nextPos = Math.max(halfW + 1, Math.min(room.back_wall_width - halfW - 1, Math.round((this.dragState.origX + rawDx) / 0.5) * 0.5));
-        nextExt = Math.max(3, Math.min(28, Math.round((this.dragState.origExt + rawDy) / 0.5) * 0.5));
+        nextExt = Math.max(6.5, Math.min(28, Math.round((this.dragState.origExt + rawDy) / 0.5) * 0.5));
       } else if (this.dragState.wall === "right") {
         nextPos = Math.max(halfW + 1, Math.min(room.depth_to_cutoff - halfW - 1, Math.round((this.dragState.origX + rawDy) / 0.5) * 0.5));
-        nextExt = Math.max(3, Math.min(28, Math.round((this.dragState.origExt - rawDx) / 0.5) * 0.5));
+        nextExt = Math.max(6.5, Math.min(28, Math.round((this.dragState.origExt - rawDx) / 0.5) * 0.5));
       } else {
         nextPos = Math.max(halfW + 1, Math.min(room.depth_to_cutoff - halfW - 1, Math.round((this.dragState.origX + rawDy) / 0.5) * 0.5));
-        nextExt = Math.max(3, Math.min(28, Math.round((this.dragState.origExt + rawDx) / 0.5) * 0.5));
+        nextExt = Math.max(6.5, Math.min(28, Math.round((this.dragState.origExt + rawDx) / 0.5) * 0.5));
       }
       if (this._state.tv.x_center !== nextPos || this._state.tv.arm_extension_in !== nextExt) {
         this._state.tv.x_center = nextPos;
@@ -648,27 +648,37 @@ export class Planner2D {
       this.svg.appendChild(g);
     }
 
-    // 8. Draggable Multi-Wall Articulating TV (click/drag body to move & pull out, drag ↻ knob to swivel!)
+    // 8. Draggable Multi-Wall Curved 55" Samsung UN55MU6500F TV (curved arc shows real 4.4" curve + mount depth!)
     const isTvSel = this.selectedId === "__tv__";
     const tvG = el("g", { "data-tv-handle": "tv_2d", style: "cursor: move;" });
     let wallX = tv.x_center, wallY = 1.0, screenRot = swivelDeg;
     if (tvWall === "right") { wallX = room.back_wall_width - 1.0; wallY = tv.x_center; screenRot = 90 + swivelDeg; }
     else if (tvWall === "left") { wallX = 1.0; wallY = tv.x_center; screenRot = -90 + swivelDeg; }
 
-    tvG.appendChild(el("line", { x1: wallX, y1: wallY, x2: tvPivotX, y2: tvPivotY, stroke: "#3a3a3a", "stroke-width": 1.8 }));
+    // Wall bracket + spacer arm behind curved TV
+    tvG.appendChild(el("line", { x1: wallX, y1: wallY, x2: tvPivotX, y2: tvPivotY, stroke: "#3a3a3a", "stroke-width": 2.2 }));
     const screenG = el("g", { transform: `translate(${tvPivotX}, ${tvPivotY}) rotate(${screenRot})` });
-    // Wide invisible grab target around TV screen so it's effortless to grab & slide
-    screenG.appendChild(rect(-tv.width / 2 - 2, -6, tv.width + 4, 12, { fill: "transparent" }));
-    screenG.appendChild(rect(-tv.width / 2, -1.5, tv.width, 3.0, { fill: "#111214", stroke: isTvSel ? "#c47d3b" : "#3a6ea5", "stroke-width": isTvSel ? 1.2 : 0.75, rx: 0.7 }));
+    // Wide invisible grab target around curved TV screen
+    const hw = (tv.width || 48.9) / 2;
+    const wingSag = 1.85; // 4200R forward wing curve in inches
+    screenG.appendChild(rect(-hw - 2, -6, hw * 2 + 4, 14, { fill: "transparent" }));
+    // Authentic curved 55" silhouette bowing forward toward viewer
+    const curvedPath = `M ${-hw},${wingSag - 1.1} Q 0,-2.4 ${hw},${wingSag - 1.1} L ${hw},${wingSag + 0.6} Q 0,-0.2 ${-hw},${wingSag + 0.6} Z`;
+    screenG.appendChild(el("path", {
+      d: curvedPath,
+      fill: "#111214",
+      stroke: isTvSel ? "#c47d3b" : "#3a6ea5",
+      "stroke-width": isTvSel ? 1.15 : 0.75
+    }));
     tvG.appendChild(screenG);
 
     const tiltDeg = tv.tilt_angle_deg || 0;
-    const pillY = tvWall === "back" ? tvPivotY + 4.4 : tvPivotY;
-    const pillX = tvWall === "right" ? tvPivotX - 20 : tvWall === "left" ? tvPivotX + 20 : tvPivotX;
-    const tvLabel = tiltDeg !== 0 ? `TV ${armExt}" · ${swivelDeg}° · ${tiltDeg}°` : `TV ${armExt}" · ${swivelDeg}°`;
-    const tvPillW = Math.max(36, tvLabel.length * 1.9 + 6);
+    const pillY = tvWall === "back" ? tvPivotY + 5.2 : tvPivotY;
+    const pillX = tvWall === "right" ? tvPivotX - 21 : tvWall === "left" ? tvPivotX + 21 : tvPivotX;
+    const tvLabel = tiltDeg !== 0 ? `55" Curved ${armExt}" · ${swivelDeg}° · ${tiltDeg}°` : `55" Curved ${armExt}" · ${swivelDeg}°`;
+    const tvPillW = Math.max(42, tvLabel.length * 1.85 + 6);
     tvG.appendChild(rect(pillX - tvPillW / 2, pillY - 3.0, tvPillW, 6.0, { fill: isTvSel ? "#7a5131" : "#111214", stroke: "#ffffff", "stroke-width": 0.75, rx: 3.0 }));
-    tvG.appendChild(txt(pillX, pillY + 1.0, tvLabel, { fill: "#ffffff", "font-size": 2.35, "font-weight": 700, "text-anchor": "middle" }));
+    tvG.appendChild(txt(pillX, pillY + 1.0, tvLabel, { fill: "#ffffff", "font-size": 2.25, "font-weight": 700, "text-anchor": "middle" }));
     this.svg.appendChild(tvG);
 
     // Dedicated on-canvas Swivel Knob (↻) beside TV pill so Paul can aim/swivel directly in 2D!

@@ -70,20 +70,24 @@
   },
   "tv": {
     "x_center": 43,
-    "width": 48,
-    "height": 27.5,
+    "width": 48.9,
+    "height": 28.3,
     "mount_center_z": 52,
     "swivel_angle_deg": 12,
-    "arm_extension_in": 5,
+    "arm_extension_in": 6.5,
     "mount_type": "Articulating full-motion wall mount",
-    "status": "estimated",
+    "status": "manufacturer",
     "wall": "back",
-    "tilt_angle_deg": 0
+    "tilt_angle_deg": 0,
+    "model": "Samsung 55\" Curved 4K (UN55MU6500F)",
+    "depth_no_stand": 4.4,
+    "curve_radius_in": 165.35,
+    "vesa": "400x400mm"
   },
   "curtain": {
     "track_system": "custom_l_track",
     "offset_from_kallax_right": 2.5,
-    "front_return_y": 106,
+    "front_return_y": 100.5,
     "corner_radius": 6,
     "fullness_multiplier": 1.85,
     "ceiling_clearance_in": 1.25,
@@ -602,7 +606,7 @@
       "name": "D. Coffee Table Retention Audit",
       "description": "Includes existing 48\"\u00d724\" West Elm pop-up coffee table to visually demonstrate the 7\"/6\" pinch and blocked KALLAX drawers.",
       "kallax_variant": "kallax_5x5",
-      "curtain_front_y": 110,
+      "curtain_front_y": 100.5,
       "furniture": [
         {
           "id": "sofa_regular",
@@ -644,7 +648,7 @@
           "id": "kallax",
           "label": "KALLAX 5\u00d75",
           "group": "divider",
-          "x": 76,
+          "x": 82,
           "y": 0,
           "size_x": 15.375,
           "size_y": 71.625,
@@ -681,7 +685,7 @@
           "label": "White Babyletto",
           "group": "nursery",
           "x": 126.75,
-          "y": 61.5,
+          "y": 50,
           "size_x": 19.25,
           "size_y": 48.25,
           "height": 34,
@@ -734,8 +738,8 @@
           "id": "coffee_table",
           "label": "Pop-Up Coffee Table",
           "group": "optional",
-          "x": 46,
-          "y": 10,
+          "x": 58,
+          "y": 2,
           "size_x": 24,
           "size_y": 48,
           "height": 17.4,
@@ -750,7 +754,8 @@
         }
       ],
       "curtain_side": "right",
-      "tv_x_center": 43
+      "tv_x_center": 41.5,
+      "curtain_track_x": 101
     },
     "ai_horizontal_crib_4x4": {
       "name": "E. AI #1: Horizontal Crib + Open Foyer (33\" Entry)",

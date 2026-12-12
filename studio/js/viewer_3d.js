@@ -61,6 +61,7 @@ export class Viewer3D {
     this.onTourUpdate = onTourUpdate;
 
     this.mode = "walk";
+    this.walkFov = 60; // 60° (1x), 78° (0.7x), 96° (0.5x ultra-wide iPhone POV)
     this.lightingMode = "daytime";
     this.showXray = false;
     this.carryingBaby = false;
@@ -272,7 +273,7 @@ export class Viewer3D {
     const isWalk = mode === "walk";
     this.controls.enabled = !isWalk;
     this.ceilingGroup.visible = isWalk;
-    this.camera.fov = isWalk ? 60 : 45;
+    this.camera.fov = isWalk ? this.walkFov : 45;
     this.camera.updateProjectionMatrix();
     this.renderer.domElement.style.cursor = isWalk ? "grab" : "move";
     if (!isWalk && document.pointerLockElement === this.renderer.domElement) {
@@ -284,6 +285,15 @@ export class Viewer3D {
       this.stopGuidedTour();
       this._glide = null;
       this.setCameraPreset("isometric");
+    }
+  }
+
+  setCameraLens(lens) {
+    const fovMap = { "1x": 60, "0.7x": 78, "0.5x": 96 };
+    this.walkFov = fovMap[lens] || 60;
+    if (this.mode === "walk") {
+      this.camera.fov = this.walkFov;
+      this.camera.updateProjectionMatrix();
     }
   }
 
@@ -443,7 +453,7 @@ export class Viewer3D {
     this.mode = "walk";
     this.controls.enabled = false;
     this.ceilingGroup.visible = true;
-    this.camera.fov = 60;
+    this.camera.fov = this.walkFov;
     this.camera.updateProjectionMatrix();
 
     // Dynamically adapt camera presets to wherever the crib, sofa & TV actually sit in the active scenario!
@@ -1524,6 +1534,8 @@ export class Viewer3D {
   }
 
   _buildTV(tv, room, finishes) {
+    // True 3D Curved Samsung 55" 4K Smart TV (UN55MU6500F):
+    // 48.9" W × 28.3" H × 4.4" body depth (4200R = 165.35" curvature radius) + VESA 400×400mm spacer mount!
     const mode = finishes.tvMode || "off";
     const tvTex = this.tex.tvMaps[mode] || this.tex.tvMaps.off;
     const isFrameArt = mode === "frame_art";
@@ -1531,27 +1543,33 @@ export class Viewer3D {
 
     const bezelMat = isFrameArt
       ? new THREE.MeshStandardMaterial({ color: 0xc29a6c, roughness: 0.45 })
-      : new THREE.MeshPhysicalMaterial({ color: 0x0e0f11, roughness: 0.26, metalness: 0.35, clearcoat: 0.35 });
+      : new THREE.MeshPhysicalMaterial({ color: 0x0d0e11, roughness: 0.24, metalness: 0.38, clearcoat: 0.42 });
+    const backShellMat = new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: 0.52, metalness: 0.22 });
+    const chromeTrimMat = new THREE.MeshStandardMaterial({ color: 0x45484f, roughness: 0.22, metalness: 0.85 });
     const screenMat = new THREE.MeshPhysicalMaterial({
       map: tvTex,
       emissiveMap: isOff ? null : tvTex,
       emissive: isOff ? 0x000000 : 0xffffff,
       emissiveIntensity: isOff ? 0 : isFrameArt ? (this.lightingMode === "evening" ? 0.45 : 0.22) : (this.lightingMode === "evening" ? 0.92 : 0.34),
-      roughness: isFrameArt ? 0.55 : isOff ? 0.14 : 0.12,
+      roughness: isFrameArt ? 0.55 : isOff ? 0.13 : 0.12,
       metalness: isOff ? 0.08 : 0.0,
-      clearcoat: isFrameArt ? 0.1 : 0.78,
-      clearcoatRoughness: 0.14
+      clearcoat: isFrameArt ? 0.1 : 0.82,
+      clearcoatRoughness: 0.12,
+      side: THREE.FrontSide
     });
     const armMat = new THREE.MeshStandardMaterial({ color: 0x222326, roughness: 0.35, metalness: 0.78 });
     const jointMat = new THREE.MeshStandardMaterial({ color: 0x3b3d42, roughness: 0.28, metalness: 0.88 });
 
-    const ext = Math.max(3, Math.min(30, tv.arm_extension_in ?? 5));
+    // Realistic minimum projection: 4.4" curved chassis + ~2.1" folded full-motion VESA bracket = 6.5" min center depth!
+    const ext = Math.max(6.5, Math.min(30, tv.arm_extension_in ?? 6.5));
     const swivelRad = -((tv.swivel_angle_deg || 0) * Math.PI) / 180;
-    const tiltRad = -((tv.tilt_angle_deg || 0) * Math.PI) / 180; // negative tilt_angle_deg tilts top forward/downward toward sofa!
+    const tiltRad = -((tv.tilt_angle_deg || 0) * Math.PI) / 180;
     const yH = tv.mount_center_z || 52;
     const wall = tv.wall || "back";
+    const tvW = tv.width || 48.9;
+    const tvH = tv.height || 28.3;
+    const curveR = tv.curve_radius_in || 165.35; // 4200R = 165.35" (subtle realistic 1.82" forward wing curve)
 
-    // Build entire TV assembly in local Back-Wall coordinates, then mount to Back / Right / Left wall!
     const mountRoot = new THREE.Group();
     if (wall === "right") {
       mountRoot.position.set(room.back_wall_width, 0, tv.x_center);
@@ -1563,12 +1581,14 @@ export class Viewer3D {
       mountRoot.position.set(tv.x_center, 0, 0);
     }
 
-    this._addRoundedBox(mountRoot, 0, yH, 0.7, 14, 9, 1.4, 0.25, armMat, true);
+    // Heavy-duty steel wall mount plate anchored into studs/SnapToggles
+    this._addRoundedBox(mountRoot, 0, yH, 0.75, 16, 10, 1.5, 0.25, armMat, true);
 
-    // Only render extended folding scissors arms when TV is pulled away from the wall (prevents flush swivel clipping!)
-    if (ext > 7.5) {
-      const midZ = Math.max(1.6, Math.min(ext - 2.6, 1.4 + (ext - 1.4) * 0.46));
-      const bendX = Math.max(2.2, Math.min(8.5, (28 - ext) * 0.34));
+    // Dual-stage articulating arm behind the VESA spacer plate (VESA back sits at ext - 2.4")
+    const vesaBackZ = Math.max(2.6, ext - 2.6);
+    if (ext > 8.0) {
+      const midZ = Math.max(2.0, 1.5 + (vesaBackZ - 1.5) * 0.48);
+      const bendX = Math.max(2.5, Math.min(9.0, (28 - ext) * 0.34));
       const buildArmSeg = (x1, z1, x2, z2, yOff) => {
         const dx = x2 - x1;
         const dz = z2 - z1;
@@ -1579,37 +1599,132 @@ export class Viewer3D {
         seg.castShadow = true;
         mountRoot.add(seg);
       };
-      for (const yOff of [-2.4, 2.4]) {
-        buildArmSeg(-3.0, 1.4, -bendX, midZ, yOff);
-        buildArmSeg(-bendX, midZ, -1.6, ext - 1.6, yOff);
-        buildArmSeg(3.0, 1.4, bendX, midZ, yOff);
-        buildArmSeg(bendX, midZ, 1.6, ext - 1.6, yOff);
+      for (const yOff of [-2.6, 2.6]) {
+        buildArmSeg(-3.2, 1.5, -bendX, midZ, yOff);
+        buildArmSeg(-bendX, midZ, -1.8, vesaBackZ, yOff);
+        buildArmSeg(3.2, 1.5, bendX, midZ, yOff);
+        buildArmSeg(bendX, midZ, 1.8, vesaBackZ, yOff);
       }
       for (const ex of [-bendX, bendX]) {
-        const pinZ = Math.min(midZ, ext - Math.abs(ex) * Math.abs(Math.sin(swivelRad)) - 1.8);
-        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 6.4, 14), jointMat);
-        pin.position.set(ex, yH, Math.max(1.5, pinZ));
+        const pinZ = Math.min(midZ, vesaBackZ - Math.abs(ex) * Math.abs(Math.sin(swivelRad)) - 0.8);
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 6.8, 14), jointMat);
+        pin.position.set(ex, yH, Math.max(1.6, pinZ));
         mountRoot.add(pin);
       }
     } else {
-      // Compact low-profile folded wall bracket behind flush Samsung Frame screen
-      this._addRoundedBox(mountRoot, 0, yH, ext * 0.5, 9, 6.5, Math.max(1.2, ext - 1.6), 0.2, armMat);
+      // Realistic folded full-motion bracket + Samsung curved VESA spacer depth behind TV
+      this._addRoundedBox(mountRoot, 0, yH, 1.5 + (vesaBackZ - 1.5) * 0.5, 11, 8.5, Math.max(1.5, vesaBackZ - 1.2), 0.2, armMat, true);
     }
 
     const pivot = new THREE.Group();
     pivot.position.set(0, yH, ext);
     pivot.rotation.y = swivelRad;
-    this._addRoundedBox(pivot, 0, 0, -1.1, 10, 9, 1.0, 0.2, jointMat);
 
-    // Real vertical tilt hinge (negative degrees = tilted downward toward seating!)
     const tiltGroup = new THREE.Group();
     tiltGroup.rotation.x = tiltRad;
-    this._addRoundedBox(tiltGroup, 0, 0, 0, tv.width, tv.height, 1.25, 0.25, bezelMat, true);
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(tv.width - 1.2, tv.height - 1.2), screenMat);
-    screen.position.set(0, 0, 0.66);
-    tiltGroup.add(screen);
-    pivot.add(tiltGroup);
 
+    // 400×400mm VESA mounting plate + curved Samsung spacer standoffs behind the TV back
+    this._addRoundedBox(tiltGroup, 0, 0, -2.2, 16, 15.5, 0.85, 0.2, jointMat);
+    for (const [sx, sy] of [[-7.2, -7.2], [7.2, -7.2], [-7.2, 7.2], [7.2, 7.2]]) {
+      const spacer = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.4, 12), chromeTrimMat);
+      spacer.rotation.x = Math.PI / 2;
+      spacer.position.set(sx, sy, -1.5);
+      tiltGroup.add(spacer);
+    }
+
+    // Build authentic 32-segment 4200R CURVED TV Body (front curved screen + curved bezel + curved rear chassis)
+    const buildCurvedPanel = (w, h, zOffset, thickness, frontMat, rearMat) => {
+      const segs = 32;
+      const halfAngle = Math.asin(Math.min(0.95, (w / 2) / curveR));
+      const group = new THREE.Group();
+
+      // Front curved surface (concave toward +Z viewer: wingtips curve forward +1.82"!)
+      const fPos = [];
+      const fUv = [];
+      const fIdx = [];
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const a = -halfAngle + 2 * halfAngle * u;
+        const px = Math.sin(a) * curveR;
+        const pz = zOffset + (curveR - Math.cos(a) * curveR);
+        fPos.push(px, h / 2, pz);
+        fPos.push(px, -h / 2, pz);
+        fUv.push(u, 1);
+        fUv.push(u, 0);
+        if (i < segs) {
+          const k = i * 2;
+          fIdx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+        }
+      }
+      const fGeo = new THREE.BufferGeometry();
+      fGeo.setAttribute("position", new THREE.Float32BufferAttribute(fPos, 3));
+      fGeo.setAttribute("uv", new THREE.Float32BufferAttribute(fUv, 2));
+      fGeo.setIndex(fIdx);
+      fGeo.computeVertexNormals();
+      const fMesh = new THREE.Mesh(fGeo, frontMat);
+      fMesh.castShadow = true;
+      fMesh.receiveShadow = true;
+      group.add(fMesh);
+
+      if (thickness > 0 && rearMat) {
+        // Curved rear shell & top/bottom/side rim bands (tapers slightly thinner toward curved edges like real Samsung MU6500!)
+        const bPos = [];
+        const bIdx = [];
+        const rimPos = [];
+        const rimIdx = [];
+        for (let i = 0; i <= segs; i++) {
+          const u = i / segs;
+          const a = -halfAngle + 2 * halfAngle * u;
+          const edgeFactor = Math.abs(u - 0.5) * 2; // 0 at center, 1 at edges
+          const localThick = thickness * (1.0 - 0.42 * edgeFactor);
+          const px = Math.sin(a) * curveR;
+          const pzFront = zOffset + (curveR - Math.cos(a) * curveR);
+          const pzBack = pzFront - localThick;
+          bPos.push(px, h / 2, pzBack);
+          bPos.push(px, -h / 2, pzBack);
+          if (i < segs) {
+            const k = i * 2;
+            bIdx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
+          }
+          // Top & bottom curved bezel edges
+          rimPos.push(px, h / 2, pzFront, px, h / 2, pzBack, px, -h / 2, pzFront, px, -h / 2, pzBack);
+          if (i < segs) {
+            const r0 = i * 4;
+            const r1 = (i + 1) * 4;
+            // Top rim
+            rimIdx.push(r0, r1, r0 + 1, r1, r1 + 1, r0 + 1);
+            // Bottom rim
+            rimIdx.push(r0 + 2, r0 + 3, r1 + 2, r1 + 2, r0 + 3, r1 + 3);
+          }
+        }
+        // Left & right end caps
+        const l0 = 0, rEnd = segs * 4;
+        rimIdx.push(l0, l0 + 1, l0 + 2, l0 + 1, l0 + 3, l0 + 2);
+        rimIdx.push(rEnd, rEnd + 2, rEnd + 1, rEnd + 1, rEnd + 2, rEnd + 3);
+
+        const bGeo = new THREE.BufferGeometry();
+        bGeo.setAttribute("position", new THREE.Float32BufferAttribute(bPos, 3));
+        bGeo.setIndex(bIdx);
+        bGeo.computeVertexNormals();
+        const bMesh = new THREE.Mesh(bGeo, rearMat);
+        bMesh.castShadow = true;
+        group.add(bMesh);
+
+        const rGeo = new THREE.BufferGeometry();
+        rGeo.setAttribute("position", new THREE.Float32BufferAttribute(rimPos, 3));
+        rGeo.setIndex(rimIdx);
+        rGeo.computeVertexNormals();
+        group.add(new THREE.Mesh(rGeo, bezelMat));
+      }
+      return group;
+    };
+
+    // Outer curved bezel chassis (2.1" center thickness + 1.82" forward wing curve ≈ 4.0–4.4" true UN55MU6500F depth!)
+    tiltGroup.add(buildCurvedPanel(tvW, tvH, 0.0, 2.2, bezelMat, backShellMat));
+    // Inner curved OLED/4K glass display panel recessed 0.08" forward of bezel
+    tiltGroup.add(buildCurvedPanel(tvW - 1.1, tvH - 1.1, 0.09, 0, screenMat, null));
+
+    pivot.add(tiltGroup);
     mountRoot.add(pivot);
     this.sceneGroup.add(mountRoot);
   }

@@ -99,11 +99,11 @@ function buildAuditHTML(state, audit, selectedId) {
     const tvWall = tv.wall || "back";
     const tilt = tv.tilt_angle_deg || 0;
     html += `
-      <div class="section-title">Selected · Wall-Mounted TV</div>
+      <div class="section-title">Selected · Samsung 55" Curved TV (UN55MU6500F)</div>
       <div class="card card-accent">
         <div class="metric-row" style="margin-bottom:8px;">
-          <span class="mono-subtle">${tvWall.toUpperCase()} wall · x=${tv.x_center}" · out ${tv.arm_extension_in ?? 5}"</span>
-          <span class="pill neutral">Swivel ${tv.swivel_angle_deg}° · Tilt ${tilt}°</span>
+          <span class="mono-subtle">${tvWall.toUpperCase()} wall · 48.9"×28.3"×4.4"D (4200R)</span>
+          <span class="pill neutral">Out ${tv.arm_extension_in ?? 6.5}" · ${tv.swivel_angle_deg}°</span>
         </div>
         <div class="micro-label">Mounting Wall &amp; Quick Presets</div>
         <div class="btn-row" style="margin-bottom:7px;">
@@ -112,17 +112,17 @@ function buildAuditHTML(state, audit, selectedId) {
           <button class="btn small ${tvWall === "left" ? "primary" : ""}" data-sel-tv-wall="left">Left Wall</button>
         </div>
         <div class="btn-row" style="margin-bottom:10px;">
-          <button class="btn small" data-sel-tv-preset="flush">Flush (4")</button>
-          <button class="btn small" data-sel-tv-preset="mid">Mid (14")</button>
-          <button class="btn small" data-sel-tv-preset="sofa">Sofa Swing (22")</button>
+          <button class="btn small" data-sel-tv-preset="flush">Folded (6.5")</button>
+          <button class="btn small" data-sel-tv-preset="mid">Mid (15")</button>
+          <button class="btn small" data-sel-tv-preset="sofa">Sofa Swing (23")</button>
           <button class="btn small" data-sel-tv-preset="tilt_down">Tilt −8°</button>
         </div>
         <div class="field-grid">
           <label>Slide Along Wall <small>${tv.x_center}"</small></label>
-          <input type="range" min="25" max="120" step="0.5" value="${tv.x_center}" data-sel-tv="x_center" />
+          <input type="range" min="26" max="120" step="0.5" value="${tv.x_center}" data-sel-tv="x_center" />
 
-          <label>Pull Out / In <small>${tv.arm_extension_in ?? 5}" (3"–28")</small></label>
-          <input type="range" min="3" max="28" step="0.5" value="${tv.arm_extension_in ?? 5}" data-sel-tv="arm_extension_in" />
+          <label>Pull Out / In <small>${tv.arm_extension_in ?? 6.5}" (min 6.5" curved+mount)</small></label>
+          <input type="range" min="6.5" max="28" step="0.5" value="${tv.arm_extension_in ?? 6.5}" data-sel-tv="arm_extension_in" />
 
           <label>Swivel Left ↔ Right <small>${tv.swivel_angle_deg}°</small></label>
           <input type="range" min="-65" max="75" step="1" value="${tv.swivel_angle_deg}" data-sel-tv="swivel_angle_deg" />
@@ -133,7 +133,7 @@ function buildAuditHTML(state, audit, selectedId) {
           <label>Mount Height <small>${tv.mount_center_z}" center</small></label>
           <input type="range" min="38" max="66" step="1" value="${tv.mount_center_z}" data-sel-tv="mount_center_z" />
         </div>
-        <div class="metric-meta" style="margin-top:7px;">Drag the black TV bar on the 2D plan to slide or pull out, or drag its blue <strong>↻</strong> knob to swivel!</div>
+        <div class="metric-meta" style="margin-top:7px;">Curved wingtips project +1.8" past center depth (folded total ~8.3" off wall with VESA 400×400 spacers). Drag TV in 2D or spin <strong>↻</strong>!</div>
       </div>
     `;
   } else if (selectedId === "__curtain__") {
@@ -313,9 +313,9 @@ function wireAuditEvents(container, state, audit, selectedId, onStateMutate) {
   container.querySelectorAll("[data-sel-tv-preset]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const p = btn.getAttribute("data-sel-tv-preset");
-      if (p === "flush") { state.tv.arm_extension_in = 4; state.tv.swivel_angle_deg = 0; state.tv.tilt_angle_deg = 0; }
-      else if (p === "mid") { state.tv.arm_extension_in = 14; state.tv.swivel_angle_deg = 24; }
-      else if (p === "sofa") { state.tv.arm_extension_in = 22; state.tv.swivel_angle_deg = 48; }
+      if (p === "flush") { state.tv.arm_extension_in = 6.5; state.tv.swivel_angle_deg = 0; state.tv.tilt_angle_deg = 0; }
+      else if (p === "mid") { state.tv.arm_extension_in = 15; state.tv.swivel_angle_deg = 24; }
+      else if (p === "sofa") { state.tv.arm_extension_in = 23; state.tv.swivel_angle_deg = 48; }
       else if (p === "tilt_down") { state.tv.tilt_angle_deg = (state.tv.tilt_angle_deg || 0) < -4 ? 0 : -8; }
       onStateMutate();
     });
@@ -734,25 +734,25 @@ function buildCurtainTvHTML(state, audit) {
       </div>
     </div>
 
-    <div class="section-title">Multi-Wall Articulating TV Mount</div>
+    <div class="section-title">Samsung 55" Curved TV (UN55MU6500F · 4200R)</div>
     <div class="card ${tva.tvHitsKallax || tva.tvHitsBackWall ? "danger" : tva.swivelCoversSofa ? "good" : "warn"}">
-      <div class="micro-label">Mounting Wall</div>
+      <div class="micro-label">Mounting Wall (48.9" W × 28.3" H × 4.4" Body + VESA 400×400)</div>
       <div class="btn-row" style="margin-bottom:8px;">
         <button class="btn small ${tvWall === "back" ? "primary" : ""}" data-tv-wall="back">Back Wall</button>
         <button class="btn small ${tvWall === "right" ? "primary" : ""}" data-tv-wall="right">Right Wall</button>
         <button class="btn small ${tvWall === "left" ? "primary" : ""}" data-tv-wall="left">Left Wall</button>
       </div>
       <div class="btn-row" style="margin-bottom:10px;">
-        <button class="btn small" data-tv-preset="flush">Flush (4" / 0°)</button>
-        <button class="btn small" data-tv-preset="sofa">Sofa Swing (22" / 48°)</button>
+        <button class="btn small" data-tv-preset="flush">Folded (6.5" / 0°)</button>
+        <button class="btn small" data-tv-preset="sofa">Sofa Swing (23" / 48°)</button>
         <button class="btn small" data-tv-preset="max">Max Out (28" / 68°)</button>
       </div>
       <div class="field-grid">
         <label>Position Along Wall <small>${tv.x_center}"</small></label>
-        <input type="range" min="25" max="115" step="0.5" value="${tv.x_center}" data-tv="x_center" />
+        <input type="range" min="26" max="120" step="0.5" value="${tv.x_center}" data-tv="x_center" />
 
-        <label>Arm Pull-Out <small>${tv.arm_extension_in ?? 5}" (3"–28")</small></label>
-        <input type="range" min="3" max="28" step="0.5" value="${tv.arm_extension_in ?? 5}" data-tv="arm_extension_in" />
+        <label>Arm Pull-Out <small>${tv.arm_extension_in ?? 6.5}" (6.5"–28")</small></label>
+        <input type="range" min="6.5" max="28" step="0.5" value="${tv.arm_extension_in ?? 6.5}" data-tv="arm_extension_in" />
 
         <label>Swivel Angle <small>${tv.swivel_angle_deg}°</small></label>
         <input type="range" min="-65" max="75" step="1" value="${tv.swivel_angle_deg}" data-tv="swivel_angle_deg" />
@@ -851,8 +851,8 @@ function wireCurtainTvEvents(container, state, onStateMutate) {
   container.querySelectorAll("[data-tv-preset]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const p = btn.getAttribute("data-tv-preset");
-      if (p === "flush") { state.tv.arm_extension_in = 4; state.tv.swivel_angle_deg = 0; }
-      else if (p === "sofa") { state.tv.arm_extension_in = 22; state.tv.swivel_angle_deg = 48; }
+      if (p === "flush") { state.tv.arm_extension_in = 6.5; state.tv.swivel_angle_deg = 0; }
+      else if (p === "sofa") { state.tv.arm_extension_in = 23; state.tv.swivel_angle_deg = 48; }
       else if (p === "max") { state.tv.arm_extension_in = 28; state.tv.swivel_angle_deg = 68; }
       onStateMutate();
     });
