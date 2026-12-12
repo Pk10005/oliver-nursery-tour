@@ -34,7 +34,7 @@ html, body {
 
 .app-shell {
   display: grid;
-  grid-template-rows: 58px 1fr;
+  grid-template-rows: auto 1fr;
   height: 100vh;
 }
 
@@ -42,19 +42,20 @@ html, body {
 .topbar {
   background: var(--bg-panel);
   border-bottom: 1px solid var(--border);
-  padding: 0 18px;
+  padding: 8px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 10px;
+  flex-wrap: wrap;
   z-index: 20;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-width: 230px;
+  gap: 9px;
+  min-width: 170px;
 }
 
 .brand-mark {
@@ -116,27 +117,28 @@ html, body {
 
 select.scenario-select {
   appearance: none;
-  background: var(--bg-subtle) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23656059' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;
+  background: var(--bg-subtle) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23656059' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center;
   border: 1px solid var(--border);
   border-radius: 9px;
-  padding: 6px 30px 6px 11px;
+  padding: 5px 26px 5px 10px;
   font-size: 12px;
   font-weight: 600;
   color: var(--ink);
   cursor: pointer;
-  max-width: 245px;
+  max-width: 195px;
 }
 
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .health-pills {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  white-space: nowrap;
 }
 
 .pill {
